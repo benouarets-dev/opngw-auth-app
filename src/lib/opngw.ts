@@ -8,13 +8,21 @@ import * as WebBrowser from 'expo-web-browser';
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
+import OpngwPush from '../../modules/opngw-push';
 import { t } from './i18n';
 
 // opngw accounts whose sign-ins this app confirms, like the opngw app (ADR-0078): the console's
 // /app/authorize page runs in the system's authentication browser, the person approves, and the app
 // redeems the one-time code with its PKCE verifier for a revocable app session. With that session
-// the app registers its push token for one event only, `mfa_challenge`. Several consoles (opngw
-// Cloud, an own instance) can be connected; a push names the console it comes from.
+// the app registers for one push event only, `mfa_challenge`. Several consoles (opngw Cloud, an
+// own instance) can be connected.
+//
+// Pushes are content-free (docs/sign-in-confirmation.md): the Notification Service Extension of
+// modules/opngw-push reads the connections from the keychain group shared with it (service
+// `auth.shared`, key `auth.opngw`, a list; see the plugin options in app.json), loads the newest
+// notification from every console and shows it, so the connections must be readable after the
+// first unlock. A list from before (default location, readable only while unlocked) moves there
+// on first load.
 
 export const REDIRECT_URI = 'opngw-auth://auth';
 export const CLOUD_ORIGIN = 'https://app.opngw.com';
@@ -31,9 +39,32 @@ export interface Connection {
 }
 
 const KEY = 'auth.opngw';
-const options: SecureStore.SecureStoreOptions = {
+const legacy: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
 };
+/** Shared with the extension when the build has the group, else private to the app. */
+const options: SecureStore.SecureStoreOptions = OpngwPush?.sharedKeychainGroup
+  ? {
+      keychainService: 'auth.shared',
+      accessGroup: OpngwPush.sharedKeychainGroup,
+      keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+    }
+  : legacy;
+
+/** The stored list; moves a list from the default location into the shared group once. */
+async function readStored(): Promise<string | null> {
+  const raw = await SecureStore.getItemAsync(KEY, options).catch(() => null);
+  if (raw || options === legacy) return raw;
+  const old = await SecureStore.getItemAsync(KEY, legacy).catch(() => null);
+  if (!old) return null;
+  try {
+    await SecureStore.setItemAsync(KEY, old, options);
+    await SecureStore.deleteItemAsync(KEY, legacy);
+  } catch {
+    // Stays in the default location; the next start tries again.
+  }
+  return old;
+}
 
 let connections: Connection[] = [];
 let loaded = false;
@@ -47,7 +78,7 @@ function subscribe(listener: () => void) {
 
 export async function loadConnections(): Promise<void> {
   if (loaded) return;
-  const raw = await SecureStore.getItemAsync(KEY, options).catch(() => null);
+  const raw = await readStored();
   try {
     connections = raw ? (JSON.parse(raw) as Connection[]) : [];
   } catch {
@@ -203,14 +234,75 @@ async function expoToken(): Promise<string | null> {
   return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
 }
 
+/** How a console delivers pushes (`GET /app/push/config`). */
+interface PushConfig {
+  provider: 'apns' | 'relay' | 'none';
+  relay_url: string | null;
+  bundle_id: string;
+  events: string[];
+}
+
+/** The push configuration, or null when the console does not have it yet (404). */
+async function pushConfig(connection: Connection): Promise<PushConfig | null> {
+  try {
+    return await api<PushConfig>(connection, '/app/push/config');
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+/**
+ * Registers for content-free pushes the extension fills in: straight with the APNs token
+ * (`apns`), or through the relay, which only learns the APNs token and answers a relay token
+ * (`relay`). False when this build has no APNs module or the console has no APNs delivery.
+ */
+async function registerApns(connection: Connection): Promise<boolean> {
+  if (!OpngwPush || !Device.isDevice) return false;
+  const config = await pushConfig(connection);
+  if (!config || config.provider === 'none') return false;
+  const apns = await OpngwPush.registerAsync();
+  let token = apns.token;
+  if (config.provider === 'relay') {
+    if (!config.relay_url?.startsWith('https://')) return false;
+    const response = await fetch(`${config.relay_url.replace(/\/+$/, '')}/v1/devices`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({
+        token: apns.token,
+        environment: apns.environment,
+        topic: apns.bundleId,
+      }),
+    });
+    if (!response.ok) {
+      throw new ApiError(response.status, 'relay', `Push relay: HTTP ${response.status}`);
+    }
+    token = ((await response.json()) as { relay_token: string }).relay_token;
+  }
+  await api(connection, '/app/push', {
+    method: 'PUT',
+    body: {
+      provider: config.provider,
+      token,
+      environment: apns.environment,
+      bundle_id: apns.bundleId,
+      events: [MFA_EVENT],
+    },
+  });
+  return true;
+}
+
 /** Registers this device for a console's sign-in pushes, or ends that. */
 export async function setPush(connection: Connection, on: boolean): Promise<PushResult> {
   if (on) {
     const permission = await Notifications.requestPermissionsAsync();
     if (!permission.granted) return 'denied';
-    const token = await expoToken();
-    if (!token) return 'unavailable';
-    await api(connection, '/app/push', { method: 'PUT', body: { token, events: [MFA_EVENT] } });
+    if (!(await registerApns(connection))) {
+      // Consoles without APNs delivery yet: the Expo push token.
+      const token = await expoToken();
+      if (!token) return 'unavailable';
+      await api(connection, '/app/push', { method: 'PUT', body: { token, events: [MFA_EVENT] } });
+    }
   } else {
     await api(connection, '/app/push', { method: 'DELETE' });
   }

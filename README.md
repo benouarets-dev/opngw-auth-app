@@ -38,12 +38,13 @@ scripts/check.sh       # all gates: lint, typecheck, expo-doctor, bundle, secret
 ```
 
 `src/ui/kit` is vendored from opngw-ui, like in opngw-app (`scripts/sync-native-ui.sh`). Do not
-edit it here.
+edit it here. `modules/opngw-push` (native APNs, the Notification Service Extension that fills in
+content-free pushes) is copied unchanged from opngw-app. Change it there and copy it again; its
+options are in `app.json`. The first device build needs `-allowProvisioningUpdates`, so that Xcode
+creates the App Group and the extension's profile.
 
 ## Still open
 
 - Its own app icon (it uses the opngw icons for now).
-- Native APNs instead of Expo push: take over `modules/opngw-push` and its Notification Service
-  Extension from opngw-app once they are done (content-free pushes, relay or direct `.p8`).
 - Encrypted export / transfer to a new phone.
 - HOTP (counter-based) and Steam codes.

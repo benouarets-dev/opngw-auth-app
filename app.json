@@ -57,7 +57,19 @@
       ],
       "expo-localization",
       "expo-notifications",
-      "expo-font"
+      "expo-font",
+      [
+        "./modules/opngw-push/app.plugin.js",
+        {
+          "appGroup": "group.com.opngw.authenticator",
+          "keychainAccessGroup": "com.opngw.authenticator.shared",
+          "keychainService": "auth.shared",
+          "sessionKey": "auth.opngw",
+          "sessionFormat": "list",
+          "fetchPath": "/api/v1/app/notifications",
+          "ackPath": "/api/v1/app/notifications/ack"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

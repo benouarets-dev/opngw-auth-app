@@ -1,9 +1,8 @@
 # Sign-in confirmation (number matching)
 
-Status (2026-12-07): **the screens are done in both apps. The control plane, the push extension
-and Authenticator's switch to native APNs are not.** Until the control plane has these endpoints,
-the toggle "Sign-in requests" in the opngw app is rejected by `PUT /app/push`. Authenticator still
-registers through Expo push.
+Status (2026-12-07): **both apps are done, including the push module and its extension. The
+control plane is not.** Until the control plane has these endpoints,
+the toggle "Sign-in requests" in the opngw app is rejected by `PUT /app/push`.
 
 The same contract is used by two apps:
 
@@ -96,8 +95,10 @@ Rules for the control plane:
 
 - Control plane (opngw-ceo): the endpoints above, the challenge state, the notifications feed
   and the sign-in page that shows the number and waits (poll or SSE).
-- Push module and extension (opngw-app, `modules/opngw-push`): relay registration and the
-  Notification Service Extension. Authenticator takes the same module over once it is done.
+- The extension writes the notification's fields at the top level of `userInfo`, but
+  expo-notifications passes only `userInfo["body"]` of a remote push to JS. Until the extension
+  also writes them under `body`, a tap on a sign-in push does not open the confirmation (both apps
+  read `content.data` defensively).
 - The console's `/app/authorize` must accept Authenticator's redirect `opngw-auth://auth`
   (the opngw app uses `opngw://auth`).
 - Deny from the notification while the app is not running needs a background notification task

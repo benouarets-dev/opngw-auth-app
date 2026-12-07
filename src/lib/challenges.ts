@@ -56,7 +56,8 @@ export function challengeResponse(
   response: Notifications.NotificationResponse
 ): { origin: string; challenge: string; action: 'review' | 'deny' } | null {
   const content = response.notification.request.content;
-  const data = content.data as { kind?: string; challenge?: string; origin?: string };
+  // Null for a remote push whose payload has no `body` (expo-notifications reads only that).
+  const data = (content.data ?? {}) as { kind?: string; challenge?: string; origin?: string };
   if (content.categoryIdentifier !== MFA_CATEGORY && data.kind !== MFA_CATEGORY) return null;
   if (typeof data.challenge !== 'string' || !ID.test(data.challenge)) return null;
   if (typeof data.origin !== 'string' || !getConnection(data.origin)) return null;
