@@ -241,6 +241,9 @@ const en = {
     'The number didn’t match or time ran out. Start over in your console under Mobile apps.',
   'pairing.cancel': 'Cancel pairing',
   'pairing.cancelConfirm': 'Cancel the pairing? You can start again in your console.',
+  'challenge.approvedHint': 'You can go back to your browser.',
+  'challenge.deniedHint': 'Nobody gets in with this request.',
+  'challenge.done': 'Done',
   'challenge.title': 'Sign-in request',
   'challenge.review': 'Review',
   'challenge.deny': 'Deny',
@@ -262,12 +265,13 @@ const en = {
     'We’ll block this sign-in and log it as a security event. If someone else knows your password, change it.',
   'challenge.approved': 'Sign-in approved',
   'challenge.denied': 'Sign-in denied',
-  'challenge.expired': 'This request is no longer open',
+  'challenge.expired': 'Request expired',
   'challenge.expiresIn': 'Expires in %s',
   'challenge.expiredNow': 'Expired',
-  'challenge.expiredHint': 'This request ran out. Sign in again in your browser.',
+  'challenge.expiredHint':
+    'It wasn’t answered in time. Sign in again in your browser for a new one.',
   'challenge.wrong': 'Wrong number',
-  'challenge.wrongHint': 'We blocked the sign-in. Try again in your browser.',
+  'challenge.wrongHint': 'We blocked this sign-in to be safe. Sign in again in your browser.',
   'challenge.unavailable': 'Sign-in request not found',
 } as const;
 

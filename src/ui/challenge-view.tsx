@@ -9,8 +9,9 @@ import { t } from '@/lib/i18n';
 import { canConfirmWithBiometrics, confirmWithBiometrics } from '@/lib/lock';
 
 import { IconMenu } from './icon-menu';
-import { Button, DetailList, Gauge } from './kit';
-import { Empty } from './native';
+import type { Icon } from './kit/icon';
+import { SymbolIcon } from './kit/internal/symbol';
+import { Button, Gauge } from './kit';
 
 const color = (ios: string, android: string) =>
   Platform.OS === 'ios' ? PlatformColor(ios) : PlatformColor(android);
@@ -62,6 +63,14 @@ export function ChallengeView({ origin, load, approve, deny, done }: ChallengeVi
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);
   const insets = useSafeAreaInsets();
+
+  // An approved sign-in needs nothing more: the result shows briefly, then the sheet closes.
+  const approved = state.kind === 'answered' && state.result === 'approved';
+  useEffect(() => {
+    if (!approved) return;
+    const timer = setTimeout(done, 1600);
+    return () => clearTimeout(timer);
+  }, [approved, done]);
   const open = state.kind === 'open' ? state.challenge : null;
   const left = useSecondsLeft(open?.expires_at ?? null);
   const total = open
@@ -138,33 +147,49 @@ export function ChallengeView({ origin, load, approve, deny, done }: ChallengeVi
   if (state.kind === 'loading') return <View style={styles.state} />;
   if (state.kind === 'error') {
     return (
-      <View style={styles.state}>
-        <Empty
-          title={t('challenge.unavailable')}
-          description={state.message}
-          icon={{ sf: 'exclamationmark.triangle', md: 'warning' }}
-          action={{ label: t('common.close'), onPress: done }}
-        />
-      </View>
+      <Outcome
+        tone="#8E8E93"
+        sf="exclamationmark.triangle.fill"
+        md="warning"
+        title={t('challenge.unavailable')}
+        text={state.message}
+        done={done}
+        bottom={insets.bottom}
+      />
     );
   }
   if (state.kind === 'answered') {
     const look = {
-      approved: { title: t('challenge.approved'), sf: 'checkmark.shield', md: 'verified_user' },
-      denied: { title: t('challenge.denied'), sf: 'xmark.shield', md: 'gpp_bad' },
-      expired: { title: t('challenge.expired'), sf: 'clock.badge.xmark', md: 'timer_off' },
-      wrong: { title: t('challenge.wrong'), sf: 'xmark.shield', md: 'gpp_bad' },
+      approved: {
+        tone: '#34C759',
+        sf: 'checkmark',
+        md: 'check',
+        title: t('challenge.approved'),
+        text: t('challenge.approvedHint'),
+      },
+      denied: {
+        tone: '#FF3B30',
+        sf: 'xmark',
+        md: 'close',
+        title: t('challenge.denied'),
+        text: t('challenge.deniedHint'),
+      },
+      wrong: {
+        tone: '#FF9F0A',
+        sf: 'exclamationmark',
+        md: 'priority_high',
+        title: t('challenge.wrong'),
+        text: t('challenge.wrongHint'),
+      },
+      expired: {
+        tone: '#8E8E93',
+        sf: 'clock',
+        md: 'schedule',
+        title: t('challenge.expired'),
+        text: t('challenge.expiredHint'),
+      },
     }[state.result];
-    return (
-      <View style={styles.state}>
-        <Empty
-          title={look.title}
-          description={state.result === 'wrong' ? t('challenge.wrongHint') : undefined}
-          icon={{ sf: look.sf as 'checkmark.shield', md: look.md as 'verified_user' }}
-          action={{ label: t('common.close'), onPress: done }}
-        />
-      </View>
-    );
+    return <Outcome {...look} done={done} bottom={insets.bottom} />;
   }
 
   const { challenge } = state;
@@ -211,18 +236,16 @@ export function ChallengeView({ origin, load, approve, deny, done }: ChallengeVi
         <Text style={styles.sub}>
           {t('challenge.sub', challenge.account, origin.replace(/^https?:\/\//, ''))}
         </Text>
-        <DetailList
-          items={[
-            ...(challenge.client.location
-              ? [{ label: t('challenge.location'), value: challenge.client.location }]
-              : []),
-            ...(where ? [{ label: t('challenge.device'), value: where }] : []),
-            ...(challenge.client.ip
-              ? [{ label: t('challenge.ip'), value: challenge.client.ip, mono: true }]
-              : []),
-            { label: t('challenge.time'), value: formatDateTime(challenge.created_at) },
-          ]}
-        />
+        <View style={styles.facts}>
+          {challenge.client.location ? (
+            <Fact sf="mappin.and.ellipse" md="location_on" text={challenge.client.location} />
+          ) : null}
+          {where ? <Fact sf="desktopcomputer" md="computer" text={where} /> : null}
+          {challenge.client.ip ? (
+            <Fact sf="network" md="lan" text={challenge.client.ip} mono />
+          ) : null}
+          <Fact sf="clock" md="schedule" text={formatDateTime(challenge.created_at)} />
+        </View>
       </View>
 
       <View style={styles.choice}>
@@ -257,11 +280,80 @@ export function ChallengeView({ origin, load, approve, deny, done }: ChallengeVi
   );
 }
 
+/** One line of where a sign-in comes from: a small symbol and the text. */
+function Fact({ sf, md, text, mono }: { sf: string; md: string; text: string; mono?: boolean }) {
+  return (
+    <View style={styles.fact}>
+      <SymbolIcon icon={{ sf, md } as Icon} size={15} color={secondary} />
+      <Text style={[styles.factText, mono && styles.mono]} numberOfLines={1}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+/** The end of a request: a large symbol in its colour, what happened and what to do next. */
+function Outcome({
+  tone,
+  sf,
+  md,
+  title,
+  text,
+  done,
+  bottom,
+}: {
+  tone: string;
+  sf: string;
+  md: string;
+  title: string;
+  text?: string;
+  done: () => void;
+  bottom: number;
+}) {
+  return (
+    <View style={[styles.outcome, { paddingBottom: bottom + 20 }]} accessibilityLiveRegion="polite">
+      <View style={[styles.badge, { backgroundColor: tone }]}>
+        <SymbolIcon icon={{ sf, md } as Icon} size={40} color="white" />
+      </View>
+      <Text style={styles.outcomeTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      {text ? <Text style={styles.outcomeText}>{text}</Text> : null}
+      <View style={styles.outcomeAction}>
+        <Button label={t('challenge.done')} variant="tonal" onPress={done} fullWidth />
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   page: { paddingHorizontal: 20, paddingTop: 20, gap: 18 },
   top: { flexDirection: 'row', alignItems: 'center' },
   spacer: { flex: 1 },
   state: { height: 380 },
+  facts: {
+    gap: 8,
+    padding: 14,
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    backgroundColor: fill,
+    marginTop: 6,
+  },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  factText: { flex: 1, fontSize: 15, color: label },
+  mono: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 14 },
+  outcome: { alignItems: 'center', paddingHorizontal: 24, paddingTop: 36, gap: 10 },
+  badge: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  outcomeTitle: { fontSize: 24, fontWeight: '700', color: label, textAlign: 'center' },
+  outcomeText: { fontSize: 16, color: secondary, textAlign: 'center', lineHeight: 22 },
+  outcomeAction: { alignSelf: 'stretch', marginTop: 18 },
   origin: { gap: 8 },
   heading: { fontSize: 22, fontWeight: '700', color: label },
   sub: { fontSize: 16, color: secondary, marginBottom: 4 },
