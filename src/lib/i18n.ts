@@ -138,7 +138,7 @@ const en = {
   'connect.title': 'Connect opngw',
   'connect.scan': 'Scan QR code',
   'connect.scanHint':
-    'In your opngw console, open Account › Connect Authenticator and scan the code it shows. You can also scan it with the Camera app.',
+    'In your opngw console, open Settings › Sign-in & security › Mobile apps › Connect Authenticator and scan the code it shows. The Camera app works too.',
   'connect.advanced': 'Advanced',
   'connect.browser': 'Sign in with the browser',
   'connect.noConfiguration': 'This console does not publish its configuration.',
@@ -152,7 +152,7 @@ const en = {
   'link.connected': 'Connected to %s',
   'link.connectedHint': 'Sign-in requests now come to this device.',
   'link.otherApp':
-    'This code is for the opngw app. In the console, use Account › Connect Authenticator instead.',
+    'This code is for the opngw app. In the console, use Mobile apps › Connect Authenticator instead.',
   'link.expired': 'The code may have expired. Show a new one in the console.',
   'connect.cloud': 'opngw Cloud',
   'connect.ownInstance': 'Use your own instance',

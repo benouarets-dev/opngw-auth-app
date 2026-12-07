@@ -11,7 +11,7 @@ import { toast } from '@/ui/toast';
 
 /**
  * Connects an opngw account for sign-in confirmations. The way to do it is the QR code the console
- * shows under Account › Connect Authenticator; signing in through the browser at opngw Cloud or a
+ * shows under Settings › Sign-in & security › Mobile apps; signing in through the browser at opngw Cloud or a
  * typed address is kept under Advanced.
  */
 export default function Connect() {

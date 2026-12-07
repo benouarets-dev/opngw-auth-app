@@ -37,7 +37,7 @@ GET https://<console>/.well-known/opngw-configuration   (public)
     "registry": "…" | null, "push": { "provider": "apns" | "relay" | "none", "relay_url": "…" | null } }
 ```
 
-Under Account, the console shows a QR code with a one-time link (valid for 5 minutes). The
+Under Settings › Sign-in & security › Mobile apps, the console shows a QR code with a one-time link (valid for 5 minutes). The
 Camera app opens the app through a Universal Link, or the app's own scanner reads the code. The app
 loads the configuration from the link's origin and trades the code for an app session:
 

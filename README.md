@@ -9,7 +9,7 @@ screen it is called **Authenticator**.
   (`otpauth-migration://…`) brings several accounts in one scan. Tap a code to copy it. Touch and
   hold for rename, order and remove.
 - **opngw sign-in confirmation.** Connect one or more opngw consoles without typing an address:
-  scan the QR code under Account › Connect Authenticator in the console (with the app or the Camera
+  scan the QR code under Settings › Sign-in & security › Mobile apps › Connect Authenticator in the console (with the app or the Camera
   app). Signing in through the browser stays under Advanced. A sign-in then arrives as a push: pick
   the number the browser shows and confirm with Face ID. See [docs/sign-in-confirmation.md](docs/sign-in-confirmation.md). The control plane's
   part of this is not built yet.
