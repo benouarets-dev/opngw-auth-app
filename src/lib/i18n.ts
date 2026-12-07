@@ -17,6 +17,21 @@ const en = {
   'info.settings':
     'Face ID locks the app whenever you leave it.\n\nopngw sign-in lets you approve sign-ins to your console from this iPhone.\n\nYour keys stay on this iPhone. They’re not in iCloud or any backup.',
   'home.opngw': 'opngw',
+  'home.statusOk': 'You’re protected',
+  'home.statusOkHint': 'No sign-ins waiting.',
+  'home.statusWaiting': 'A sign-in is waiting',
+  'home.statusWaitingHint': 'Tap the account below to answer it.',
+  'home.statusConfirm': 'Confirm this device',
+  'home.statusConfirmHint': 'Pick the number your console shows.',
+  'home.statusEmpty': 'Nothing here yet',
+  'home.statusEmptyHint': 'Connect opngw or add your first code below.',
+  'home.statAccounts': 'opngw',
+  'home.statCodes': 'Codes',
+  'home.statLock': 'Face ID',
+  'home.noFavorites': 'No favorites yet',
+  'home.noFavoritesHint': 'Touch and hold a code and pin it to see it here.',
+  'home.recent': 'Recently used',
+  'home.add': 'Add',
   'info.home':
     'Your opngw accounts and your favorite codes. When someone signs in to one of these accounts, you’ll get a request here. Pull down to check for one.',
   'info.signIn':
