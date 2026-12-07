@@ -51,7 +51,8 @@ if (last) void handle(last);
 export async function checkPending(origins: string[]): Promise<void> {
   for (const origin of origins) {
     const connection = getConnection(origin);
-    if (!connection) continue;
+    // A device not confirmed yet (stage 1c) gets no sign-in requests.
+    if (!connection || connection.pending) continue;
     const pending = await pendingChallenges(connection).catch(() => []);
     if (pending.length > 0) {
       router.push({ pathname: '/challenge', params: { origin, id: pending[0].id } });

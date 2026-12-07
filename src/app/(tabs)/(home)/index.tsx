@@ -20,7 +20,7 @@ export default function SignIn() {
   const loadPending = useCallback(async (list: Connection[]) => {
     const entries = await Promise.all(
       list.map(async (c) => {
-        const open = await pendingChallenges(c).catch(() => []);
+        const open = c.pending ? [] : await pendingChallenges(c).catch(() => []);
         return [c.origin, open[0]?.id ?? null] as const;
       })
     );
