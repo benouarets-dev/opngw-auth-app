@@ -36,6 +36,8 @@ export interface Connection {
   push: boolean;
   /** The management API from the console's configuration; `<origin>/api/v1` when absent. */
   api?: string;
+  /** The person's own name for this account, e.g. `Work` or `Lab`. */
+  alias?: string;
 }
 
 const KEY = 'auth.opngw';
@@ -102,8 +104,25 @@ async function save(next: Connection[]): Promise<void> {
   emit();
 }
 
+/** Adds a connection at the end, or replaces the one of its console in place. */
 async function put(connection: Connection): Promise<void> {
-  await save([...connections.filter((c) => c.origin !== connection.origin), connection]);
+  const known = connections.some((c) => c.origin === connection.origin);
+  await save(
+    known
+      ? connections.map((c) => (c.origin === connection.origin ? connection : c))
+      : [...connections, connection]
+  );
+}
+
+/** Sets (or, empty, removes) the alias of a connected account. */
+export async function setConnectionAlias(origin: string, alias: string): Promise<void> {
+  const connection = getConnection(origin);
+  if (connection) await put({ ...connection, alias: alias.trim() || undefined });
+}
+
+/** How a connected account is called: its alias, else the email, else the console's host. */
+export function connectionTitle(connection: Connection): string {
+  return connection.alias || connection.email || connection.origin.replace(/^https?:\/\//, '');
 }
 
 /** Error answer of the management API: `{"error": code, "message": text}`. */

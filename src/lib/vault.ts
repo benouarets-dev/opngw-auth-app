@@ -11,6 +11,8 @@ import type { OtpParams } from './otp';
 
 export interface Account extends OtpParams {
   id: string;
+  /** The person's own name for it; the service's name and the account stay as they are. */
+  alias?: string;
   /** ISO time it was added. */
   added_at: string;
 }
@@ -87,16 +89,6 @@ export async function addAccounts(list: OtpParams[]): Promise<number> {
   return added.length;
 }
 
-/** Changes the shown service and name; the secret and its settings stay. */
-export async function renameAccount(id: string, issuer: string, label: string): Promise<void> {
-  const account = accounts.find((a) => a.id === id);
-  if (!account) return;
-  const next = { ...account, issuer: issuer.trim(), label: label.trim() };
-  await SecureStore.setItemAsync(item(id), JSON.stringify(next), options);
-  accounts = accounts.map((a) => (a.id === id ? next : a));
-  emit();
-}
-
 export async function moveAccount(id: string, offset: -1 | 1): Promise<void> {
   const from = accounts.findIndex((a) => a.id === id);
   const to = from + offset;
@@ -112,7 +104,25 @@ export async function deleteAccount(id: string): Promise<void> {
   await SecureStore.deleteItemAsync(item(id), options).catch(() => undefined);
 }
 
-/** The service's name, or the account's when the link named no service. */
-export function title(account: OtpParams): string {
-  return account.issuer || account.label || '—';
+/** The alias, else the service's name, else the account's when the link named no service. */
+export function title(account: OtpParams & { alias?: string }): string {
+  return account.alias || account.issuer || account.label || '—';
+}
+
+/** What is under the title: the service and account behind an alias, else the account. */
+export function subtitle(account: Account): string | undefined {
+  if (account.alias) {
+    return [account.issuer, account.label].filter(Boolean).join(' · ') || undefined;
+  }
+  return account.issuer ? account.label || undefined : undefined;
+}
+
+/** Sets (or, empty, removes) the account's alias. */
+export async function setAlias(id: string, alias: string): Promise<void> {
+  const account = accounts.find((a) => a.id === id);
+  if (!account) return;
+  const next: Account = { ...account, alias: alias.trim() || undefined };
+  await SecureStore.setItemAsync(item(id), JSON.stringify(next), options);
+  accounts = accounts.map((a) => (a.id === id ? next : a));
+  emit();
 }

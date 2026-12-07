@@ -4,7 +4,14 @@ import { Alert } from 'react-native';
 
 import { pendingChallenges } from '@/lib/challenges';
 import { t } from '@/lib/i18n';
-import { disconnect, setPush, useConnections, type Connection } from '@/lib/opngw';
+import {
+  connectionTitle,
+  disconnect,
+  setConnectionAlias,
+  setPush,
+  useConnections,
+  type Connection,
+} from '@/lib/opngw';
 import { DetailList } from '@/ui/kit';
 import { Empty, Row, Screen, Section, ToggleRow } from '@/ui/native';
 import { toast } from '@/ui/toast';
@@ -55,6 +62,18 @@ export default function ConnectionDetail() {
     }
   }
 
+  function editAlias(current: Connection) {
+    Alert.prompt(
+      t('alias.title'),
+      t('alias.hint'),
+      (alias) => {
+        if (alias !== undefined) void setConnectionAlias(current.origin, alias);
+      },
+      'plain-text',
+      current.alias ?? ''
+    );
+  }
+
   function confirmDisconnect(current: Connection) {
     Alert.alert(t('opngw.disconnectConfirm', host), t('opngw.disconnectHint'), [
       { text: t('common.cancel'), style: 'cancel' },
@@ -71,7 +90,7 @@ export default function ConnectionDetail() {
 
   return (
     <>
-      <Stack.Screen options={{ title: connection.email || host }} />
+      <Stack.Screen options={{ title: connectionTitle(connection) }} />
       <Screen>
         <Section footer={t('connection.pushHint')}>
           <ToggleRow
@@ -83,6 +102,14 @@ export default function ConnectionDetail() {
             title={t('connection.check')}
             icon={{ sf: 'arrow.clockwise', md: 'refresh' }}
             onPress={checking ? undefined : () => void check(connection)}
+          />
+        </Section>
+        <Section>
+          <Row
+            title={connection.alias ? t('alias.change') : t('alias.set')}
+            value={connection.alias}
+            icon={{ sf: 'pencil', md: 'edit' }}
+            onPress={() => editAlias(connection)}
           />
         </Section>
         <Section>

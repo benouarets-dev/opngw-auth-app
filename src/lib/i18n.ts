@@ -10,17 +10,29 @@ const en = {
   'common.error': 'Something went wrong',
   'common.ok': 'OK',
 
+  'tab.signIn': 'Sign-in',
+  'home.signInFooter':
+    'Sign-ins to these opngw accounts are confirmed on this device. Pull down to look for open requests.',
+  'home.noAccounts': 'No opngw account yet',
+  'home.noAccountsHint':
+    'Connect your opngw account to confirm its sign-ins here, with the number your browser shows and Face ID.',
+  'codes.copy': 'Copy code',
+  'codes.copied': 'Code copied',
+  'account.code': 'One-time password code',
+  'account.remaining': '%s seconds left',
+  'account.options': 'Options',
+  'alias.title': 'Alias',
+  'alias.hint':
+    'Your own name for this login, e.g. Work or Lab. Leave it empty to show the original name.',
+  'alias.set': 'Set alias',
+  'alias.change': 'Change alias',
+  'account.footer': '%s · %s digits · every %s seconds · added %s',
   'tab.codes': 'Codes',
   'tab.settings': 'Settings',
 
-  'home.signIn': 'opngw sign-in',
-  'home.codes': 'Codes',
-  'home.ready': 'Sign-in requests come here',
-  'home.noPush': 'No notifications · requests show when you open the app',
+  'home.ready': 'Notifications on',
+  'home.noPush': 'No notifications',
   'home.waiting': 'A sign-in is waiting for you',
-  'home.review': 'Review',
-  'home.addFirst': 'Add a code',
-  'home.addFirstHint': 'Scan the QR code a service shows when you turn on two-step sign-in.',
 
   'connection.push': 'Sign-in requests by notification',
   'connection.pushHint':
@@ -32,13 +44,11 @@ const en = {
   'connection.gone': 'This account is no longer connected',
 
   'codes.noMatch': 'No code matches your search.',
-  'codes.copiedShort': 'Copied',
   'codes.next': 'Next',
   'codes.search': 'Search accounts',
   'codes.empty': 'No accounts yet',
   'codes.emptyHint':
     'Turn on two-step sign-in at a service (GitHub, Google, AWS, …) and scan the QR code it shows.',
-  'codes.copyHint': 'Copies the code. Touch and hold for the account.',
 
   'add.title': 'Add account',
   'add.scan': 'Scan QR code',
@@ -76,13 +86,8 @@ const en = {
   'scan.allow': 'Allow camera',
   'scan.openSettings': 'Open Settings',
 
-  'account.name': 'Name',
-  'account.save': 'Save name',
-  'account.saved': 'Saved',
-  'account.order': 'Position',
   'account.moveUp': 'Move up',
   'account.moveDown': 'Move down',
-  'account.added': 'Added',
   'account.storedHint':
     'The key is stored only on this device, never in iCloud or a backup. Keep the recovery codes of the service for a new phone.',
   'account.delete': 'Remove account',
@@ -111,8 +116,6 @@ const en = {
   'opngw.connect': 'Connect opngw account',
   'opngw.active': 'On',
   'opngw.paused': 'Off',
-  'opngw.pushOn': 'Turn on sign-in requests',
-  'opngw.pushOff': 'Turn off sign-in requests',
   'opngw.disconnect': 'Disconnect',
   'opngw.disconnectConfirm': 'Disconnect %s?',
   'opngw.disconnectHint': 'Sign-in requests no longer reach this device.',

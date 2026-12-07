@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 
 import { t } from '@/lib/i18n';
 import { canConfirmWithBiometrics, setLockEnabled, useLockEnabled } from '@/lib/lock';
-import { useConnections } from '@/lib/opngw';
+import { connectionTitle, useConnections } from '@/lib/opngw';
 import { useAccounts } from '@/lib/vault';
 import { Row, Screen, Section, ToggleRow } from '@/ui/native';
 
@@ -31,7 +31,7 @@ export default function Settings() {
           return (
             <Row
               key={connection.origin}
-              title={connection.email || host}
+              title={connectionTitle(connection)}
               subtitle={host}
               icon={{ sf: 'checkmark.shield.fill', md: 'verified_user', color: '#0C0E12' }}
               tile

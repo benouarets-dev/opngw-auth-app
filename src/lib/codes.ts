@@ -1,3 +1,4 @@
+import * as Clipboard from 'expo-clipboard';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
@@ -85,4 +86,12 @@ export function useCode(params: OtpParams): CurrentCode | null {
     remaining,
     period: params.period,
   };
+}
+
+/** Copies the account's code of this moment; false when the secret does not make one. */
+export async function copyCode(params: OtpParams): Promise<boolean> {
+  const result = await totp(params, Date.now(), digest);
+  if (!result) return false;
+  await Clipboard.setStringAsync(result.code);
+  return true;
 }
