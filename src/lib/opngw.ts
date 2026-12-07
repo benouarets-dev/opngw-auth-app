@@ -4,10 +4,16 @@ import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 
 import OpngwPush from '../../modules/opngw-push';
 import { t } from './i18n';
 import { parseConfiguration, type OpngwConfiguration } from './link';
+import {
+  clearLiveActivityRegistration,
+  liveActivityRegistration,
+  onLiveActivityTokenChange,
+} from './live-activity';
 
 // opngw accounts whose sign-ins this app confirms, like the opngw app (ADR-0078): the console's
 // /app/authorize page runs in the system's authentication browser, the person approves, and the app
@@ -343,6 +349,8 @@ export async function activate(origin: string): Promise<PushResult> {
 
 /** Forgets a connection on this device only (a pairing the console refused or let expire). */
 export async function forget(origin: string): Promise<void> {
+  await clearLiveActivityRegistration(origin);
+  await clearLiveActivityRegistration(origin);
   await save(connections.filter((c) => c.origin !== origin));
 }
 
@@ -405,6 +413,17 @@ async function registerApns(connection: Connection): Promise<boolean> {
       clearTimeout(timer);
     }
   }
+  // The push-to-start token of sign-in Live Activities (iOS 17.2+), when there is one yet.
+  const liveActivity =
+    Platform.OS === 'ios'
+      ? await liveActivityRegistration(connection.origin, {
+          provider: config.provider,
+          relay_url: config.relay_url,
+          installation: config.installation,
+          environment: apns.environment,
+          topic: apns.bundleId,
+        }).catch(() => undefined)
+      : undefined;
   await api(connection, '/app/push', {
     method: 'PUT',
     body: {
@@ -413,8 +432,10 @@ async function registerApns(connection: Connection): Promise<boolean> {
       environment: apns.environment,
       bundle_id: apns.bundleId,
       events: [MFA_EVENT],
+      ...(liveActivity ? { live_activity_token: liveActivity.token } : {}),
     },
   });
+  await liveActivity?.commit();
   return true;
 }
 
@@ -432,6 +453,7 @@ export async function setPush(connection: Connection, on: boolean): Promise<Push
     }
   } else {
     await api(connection, '/app/push', { method: 'DELETE' });
+    await clearLiveActivityRegistration(connection.origin);
   }
   await put({ ...connection, push: on });
   return 'ok';
@@ -456,5 +478,24 @@ export async function disconnect(origin: string): Promise<void> {
   if (connection) {
     await api(connection, '/app/session', { method: 'DELETE' }).catch(() => undefined);
   }
+  await clearLiveActivityRegistration(origin);
   await save(connections.filter((c) => c.origin !== origin));
 }
+
+// A new push-to-start token (the first after a registration, or rotated): the consoles that do not
+// have it yet get the device registered again, one at a time.
+let reregistering = false;
+onLiveActivityTokenChange((origins) => {
+  if (reregistering) return;
+  reregistering = true;
+  void (async () => {
+    for (const origin of origins) {
+      const connection = getConnection(origin);
+      if (connection?.push && !connection.pending) {
+        await registerApns(connection).catch(() => undefined);
+      }
+    }
+  })().finally(() => {
+    reregistering = false;
+  });
+});

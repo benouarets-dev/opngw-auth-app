@@ -9,6 +9,7 @@ import {
   pendingChallenges,
   registerMfaCategory,
 } from './challenges';
+import { settleLiveActivities } from './live-activity';
 import { getConnection, getConnections, loadConnections } from './opngw';
 
 const connectedOrigins = () => getConnections().map((c) => c.origin);
@@ -74,6 +75,8 @@ if (last) void handle(last);
 
 /** Opens the first sign-in waiting for an answer at any connected console, if there is one. */
 export async function checkPending(origins: string[]): Promise<void> {
+  // Live Activities of requests answered elsewhere end here (quiet, iOS only).
+  void settleLiveActivities();
   for (const origin of origins) {
     const connection = getConnection(origin);
     // A device not confirmed yet (stage 1c) gets no sign-in requests.

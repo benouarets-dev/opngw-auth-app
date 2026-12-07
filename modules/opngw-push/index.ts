@@ -34,6 +34,20 @@ export interface PushNotification {
   data: Record<string, unknown>;
 }
 
+/** A running sign-in Live Activity (SignInActivity). */
+export interface LiveActivity {
+  activityId: string;
+  /** Its update token as hex, once ActivityKit has one. */
+  pushToken?: string;
+  status: 'pending' | 'approved' | 'denied' | 'expired' | string;
+  /** Unix seconds. */
+  expiresAt: number;
+  /** Still shown (active or stale), not ended or dismissed. */
+  active: boolean;
+}
+
+export type LiveActivityStatus = 'approved' | 'denied' | 'expired';
+
 interface OpngwPushModule {
   /**
    * The keychain access group shared with the Notification Service Extension
@@ -48,6 +62,23 @@ interface OpngwPushModule {
   unregisterAsync(): Promise<void>;
   setCategories(categories: PushCategory[]): void;
   handleNotifications(): void;
+  /** The latest push-to-start token of sign-in Live Activities as hex (iOS 17.2+), else null. */
+  liveActivityToken(): Promise<string | null>;
+  /** The sign-in Live Activities of this app. */
+  liveActivities(): LiveActivity[];
+  /** Ends every sign-in Live Activity with this final status; resolves how many. */
+  endAll(status: LiveActivityStatus): Promise<number>;
+  /** Ends the sign-in Live Activities whose request expired; resolves how many. */
+  endExpired(): Promise<number>;
+  addListener(event: 'onLiveActivityToken', listener: (event: { token: string }) => void): EventSubscription;
+  addListener(
+    event: 'onActivityStarted',
+    listener: (event: { activityId: string; pushToken?: string }) => void
+  ): EventSubscription;
+  addListener(
+    event: 'onActivityToken',
+    listener: (event: { activityId: string; token: string }) => void
+  ): EventSubscription;
   addListener(
     event: 'onResponse',
     listener: (response: PushNotification & { action: string }) => void

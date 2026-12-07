@@ -14,10 +14,17 @@
 //     fetchPath: '/api/v1/app/notifications',
 //     ackPath: '/api/v1/app/notifications/ack',
 //     extensionName: 'OpngwNotificationService',
+//     widgetName: 'OpngwLiveActivity',        // widget extension with the sign-in Live Activity
+//     urlScheme: 'opngw',                      // a tap on the Live Activity opens <urlScheme>://
+//                                              // (default: the app's `scheme`)
 //   }]
 //
-// Idempotent: a second prebuild on an existing ios/ finds the target (by name) and only refreshes
-// its build settings and files.
+// The widget extension (ios-widget/ plus ios/SignInActivity.swift) draws the Live Activity of an
+// open sign-in request that the server starts by push (push-to-start, iOS 17.2+). It needs no App
+// Group or keychain.
+//
+// Idempotent: a second prebuild on an existing ios/ finds the targets (by name) and only refreshes
+// their build settings and files.
 
 const fs = require('fs');
 const path = require('path');
@@ -30,10 +37,18 @@ const {
 const plist = require('@expo/plist').default ?? require('@expo/plist');
 
 const SOURCE = path.join(__dirname, 'ios-extension', 'NotificationService.swift');
+const WIDGET_SOURCES = [
+  path.join(__dirname, 'ios-widget', 'SignInActivityWidget.swift'),
+  // The same attributes type the module compiles: ActivityKit matches it by name.
+  path.join(__dirname, 'ios', 'SignInActivity.swift'),
+];
+const WIDGET_FRAMEWORKS = ['WidgetKit', 'SwiftUI', 'ActivityKit'];
+const WIDGET_MIN_IOS = '17.0';
 const EMBED_PHASE = 'Embed Foundation Extensions';
 const PLUGINS_SUBFOLDER = 13;
 
-function resolveOptions(options = {}) {
+function resolveOptions(options = {}, config = {}) {
+  const scheme = Array.isArray(config.scheme) ? config.scheme[0] : config.scheme;
   const resolved = {
     appGroup: options.appGroup,
     keychainAccessGroup: options.keychainAccessGroup,
@@ -43,6 +58,8 @@ function resolveOptions(options = {}) {
     fetchPath: options.fetchPath ?? '/api/v1/app/notifications',
     ackPath: options.ackPath ?? '/api/v1/app/notifications/ack',
     extensionName: options.extensionName ?? 'OpngwNotificationService',
+    widgetName: options.widgetName ?? 'OpngwLiveActivity',
+    urlScheme: options.urlScheme ?? scheme ?? null,
   };
   for (const key of ['appGroup', 'keychainAccessGroup', 'keychainService', 'sessionKey']) {
     if (typeof resolved[key] !== 'string' || resolved[key].length === 0) {
@@ -52,8 +69,16 @@ function resolveOptions(options = {}) {
   if (!['single', 'list'].includes(resolved.sessionFormat)) {
     throw new Error('opngw-push: sessionFormat must be "single" or "list"');
   }
-  if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(resolved.extensionName)) {
-    throw new Error('opngw-push: extensionName must be a plain identifier');
+  for (const key of ['extensionName', 'widgetName']) {
+    if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(resolved[key])) {
+      throw new Error(`opngw-push: ${key} must be a plain identifier`);
+    }
+  }
+  if (resolved.extensionName === resolved.widgetName) {
+    throw new Error('opngw-push: extensionName and widgetName must differ');
+  }
+  if (resolved.urlScheme !== null && !/^[A-Za-z][A-Za-z0-9+.-]*$/.test(resolved.urlScheme)) {
+    throw new Error('opngw-push: urlScheme must be a URL scheme (letters, digits, + . -)');
   }
   return resolved;
 }
@@ -94,6 +119,9 @@ function withAppInfoPlist(config, options) {
     mod.modResults.OpngwPushKeychainService = options.keychainService;
     mod.modResults.OpngwPushSessionKey = options.sessionKey;
     mod.modResults.OpngwPushSessionFormat = options.sessionFormat;
+    // Sign-in Live Activities, started by push only (no frequent updates).
+    mod.modResults.NSSupportsLiveActivities = true;
+    mod.modResults.NSSupportsLiveActivitiesFrequentUpdates = false;
     return mod;
   });
 }
@@ -137,6 +165,29 @@ function writeExtensionFiles(projectRoot, config, options) {
   fs.writeFileSync(path.join(dir, `${options.extensionName}.entitlements`), plist.build(entitlements));
 }
 
+function writeWidgetFiles(projectRoot, config, options) {
+  const dir = path.join(projectRoot, options.widgetName);
+  fs.mkdirSync(dir, { recursive: true });
+  for (const source of WIDGET_SOURCES) fs.copyFileSync(source, path.join(dir, path.basename(source)));
+
+  const info = {
+    CFBundleDevelopmentRegion: '$(DEVELOPMENT_LANGUAGE)',
+    CFBundleDisplayName: options.widgetName,
+    CFBundleExecutable: '$(EXECUTABLE_NAME)',
+    CFBundleIdentifier: '$(PRODUCT_BUNDLE_IDENTIFIER)',
+    CFBundleInfoDictionaryVersion: '6.0',
+    CFBundleName: '$(PRODUCT_NAME)',
+    CFBundlePackageType: '$(PRODUCT_BUNDLE_PACKAGE_TYPE)',
+    CFBundleShortVersionString: config.version ?? '1.0.0',
+    CFBundleVersion: String(config.ios?.buildNumber ?? '1'),
+    NSExtension: { NSExtensionPointIdentifier: 'com.apple.widgetkit-extension' },
+    // A tap on the Live Activity opens the app (which then opens the waiting request).
+    OpngwLiveActivityURL: options.urlScheme ? `${options.urlScheme}://` : '',
+  };
+  fs.writeFileSync(path.join(dir, 'Info.plist'), plist.build(info));
+}
+
+
 // --- Xcode project ----------------------------------------------------------------------------
 
 const unquote = (value) => (typeof value === 'string' ? value.replace(/^"(.*)"$/, '$1') : value);
@@ -163,19 +214,29 @@ function buildConfigurations(project, listUuid) {
   return (list?.buildConfigurations ?? []).map((ref) => configs[ref.value]).filter(Boolean);
 }
 
-function extensionBuildSettings(config, options, mainSettings, debug) {
+/** The higher of two dotted versions. */
+function maxVersion(a, b) {
+  const pa = String(a).split('.').map(Number);
+  const pb = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d > 0 ? String(a) : String(b);
+  }
+  return String(a);
+}
+
+function baseBuildSettings(config, name, mainSettings, debug) {
   const team = config.ios?.appleTeamId;
-  const bundleId = `${config.ios?.bundleIdentifier}.${options.extensionName}`;
+  const bundleId = `${config.ios?.bundleIdentifier}.${name}`;
   return {
     APPLICATION_EXTENSION_API_ONLY: 'YES',
     CLANG_ENABLE_MODULES: 'YES',
-    CODE_SIGN_ENTITLEMENTS: `"${options.extensionName}/${options.extensionName}.entitlements"`,
     CODE_SIGN_STYLE: 'Automatic',
     CURRENT_PROJECT_VERSION: mainSettings.CURRENT_PROJECT_VERSION ?? '1',
     DEBUG_INFORMATION_FORMAT: debug ? 'dwarf' : '"dwarf-with-dsym"',
     ...(team ? { DEVELOPMENT_TEAM: team } : {}),
     GENERATE_INFOPLIST_FILE: 'NO',
-    INFOPLIST_FILE: `"${options.extensionName}/Info.plist"`,
+    INFOPLIST_FILE: `"${name}/Info.plist"`,
     IPHONEOS_DEPLOYMENT_TARGET:
       mainSettings.IPHONEOS_DEPLOYMENT_TARGET ?? config.ios?.deploymentTarget ?? '15.1',
     LD_RUNPATH_SEARCH_PATHS:
@@ -191,6 +252,51 @@ function extensionBuildSettings(config, options, mainSettings, debug) {
     SWIFT_VERSION: '5.0',
     TARGETED_DEVICE_FAMILY: mainSettings.TARGETED_DEVICE_FAMILY ?? '"1,2"',
   };
+}
+
+function extensionBuildSettings(config, options, mainSettings, debug) {
+  return {
+    ...baseBuildSettings(config, options.extensionName, mainSettings, debug),
+    CODE_SIGN_ENTITLEMENTS: `"${options.extensionName}/${options.extensionName}.entitlements"`,
+  };
+}
+
+function widgetBuildSettings(config, options, mainSettings, debug) {
+  const base = baseBuildSettings(config, options.widgetName, mainSettings, debug);
+  return {
+    ...base,
+    // ActivityConfiguration with Dynamic Island: iOS 17 or the app's own minimum when higher.
+    IPHONEOS_DEPLOYMENT_TARGET: maxVersion(unquote(base.IPHONEOS_DEPLOYMENT_TARGET), WIDGET_MIN_IOS),
+  };
+}
+
+/** The extension targets of this plugin: their files, frameworks and build settings. */
+function extensionSpecs(options) {
+  return [
+    {
+      name: options.extensionName,
+      files: [
+        { name: 'NotificationService.swift', type: 'sourcecode.swift', source: true },
+        { name: 'Info.plist', type: 'text.plist.xml' },
+        { name: `${options.extensionName}.entitlements`, type: 'text.plist.entitlements' },
+      ],
+      frameworks: [],
+      buildSettings: extensionBuildSettings,
+    },
+    {
+      name: options.widgetName,
+      files: [
+        ...WIDGET_SOURCES.map((source) => ({
+          name: path.basename(source),
+          type: 'sourcecode.swift',
+          source: true,
+        })),
+        { name: 'Info.plist', type: 'text.plist.xml' },
+      ],
+      frameworks: WIDGET_FRAMEWORKS,
+      buildSettings: widgetBuildSettings,
+    },
+  ];
 }
 
 function addFileReference(project, filePath, fileType) {
@@ -228,28 +334,62 @@ function addPhase(project, isa, name, files, extra = {}) {
   return uuid;
 }
 
-function createExtensionTarget(project, config, options, main, mainSettings) {
-  const name = options.extensionName;
+/** A system framework (`<name>.framework` in the SDK), referenced once per project. */
+function frameworkReference(project, name) {
+  const refs = section(project, 'PBXFileReference');
+  const file = `${name}.framework`;
+  const existing = Object.keys(refs).find(
+    (uuid) => !isComment(uuid) && unquote(refs[uuid].name) === file && unquote(refs[uuid].sourceTree) === 'SDKROOT'
+  );
+  if (existing) return existing;
+  const uuid = project.generateUuid();
+  refs[uuid] = {
+    isa: 'PBXFileReference',
+    lastKnownFileType: 'wrapper.framework',
+    name: file,
+    path: `System/Library/Frameworks/${file}`,
+    sourceTree: 'SDKROOT',
+  };
+  refs[`${uuid}_comment`] = file;
+  return uuid;
+}
+
+function createExtensionTarget(project, config, options, spec, main, mainSettings) {
+  const name = spec.name;
+  const groups = section(project, 'PBXGroup');
 
   // Files and their group.
-  const swiftRef = addFileReference(project, 'NotificationService.swift', 'sourcecode.swift');
-  const plistRef = addFileReference(project, 'Info.plist', 'text.plist.xml');
-  const entitlementsRef = addFileReference(project, `${name}.entitlements`, 'text.plist.entitlements');
+  const fileRefs = spec.files.map((file) => ({
+    ...file,
+    ref: addFileReference(project, file.name, file.type),
+  }));
   const groupUuid = project.generateUuid();
-  const groups = section(project, 'PBXGroup');
   groups[groupUuid] = {
     isa: 'PBXGroup',
-    children: [
-      { value: swiftRef, comment: 'NotificationService.swift' },
-      { value: plistRef, comment: 'Info.plist' },
-      { value: entitlementsRef, comment: `${name}.entitlements` },
-    ],
+    children: fileRefs.map((file) => ({ value: file.ref, comment: file.name })),
     path: name,
     sourceTree: '"<group>"',
   };
   groups[`${groupUuid}_comment`] = name;
   const mainGroup = groups[project.getFirstProject().firstProject.mainGroup];
   mainGroup.children.push({ value: groupUuid, comment: name });
+
+  // System frameworks, listed in the project's Frameworks group when it has one.
+  const frameworks = spec.frameworks.map((framework) => ({
+    name: `${framework}.framework`,
+    ref: frameworkReference(project, framework),
+  }));
+  if (frameworks.length > 0) {
+    const frameworksGroup =
+      mainGroup.children
+        .map((child) => groups[child.value])
+        .find((group) => group && unquote(group.name) === 'Frameworks') ?? groups[groupUuid];
+    for (const framework of frameworks) {
+      if (!frameworksGroup.children.some((child) => child.value === framework.ref)) {
+        frameworksGroup.children.push({ value: framework.ref, comment: framework.name });
+      }
+    }
+  }
 
   // Product.
   const productRef = project.generateUuid();
@@ -265,13 +405,26 @@ function createExtensionTarget(project, config, options, main, mainSettings) {
   groups[productsGroupUuid]?.children.push({ value: productRef, comment: `${name}.appex` });
 
   // Build phases.
-  const sourcesPhase = addPhase(project, 'PBXSourcesBuildPhase', 'Sources', [
-    {
-      value: addBuildFile(project, swiftRef, 'NotificationService.swift', undefined),
-      comment: 'NotificationService.swift in Sources',
-    },
-  ]);
-  const frameworksPhase = addPhase(project, 'PBXFrameworksBuildPhase', 'Frameworks', []);
+  const sourcesPhase = addPhase(
+    project,
+    'PBXSourcesBuildPhase',
+    'Sources',
+    fileRefs
+      .filter((file) => file.source)
+      .map((file) => ({
+        value: addBuildFile(project, file.ref, file.name, undefined),
+        comment: `${file.name} in Sources`,
+      }))
+  );
+  const frameworksPhase = addPhase(
+    project,
+    'PBXFrameworksBuildPhase',
+    'Frameworks',
+    frameworks.map((framework) => ({
+      value: addBuildFile(project, framework.ref, framework.name, undefined),
+      comment: `${framework.name} in Frameworks`,
+    }))
+  );
   const resourcesPhase = addPhase(project, 'PBXResourcesBuildPhase', 'Resources', []);
 
   // Configurations.
@@ -281,7 +434,7 @@ function createExtensionTarget(project, config, options, main, mainSettings) {
     const uuid = project.generateUuid();
     configs[uuid] = {
       isa: 'XCBuildConfiguration',
-      buildSettings: extensionBuildSettings(config, options, mainSettings, configName === 'Debug'),
+      buildSettings: spec.buildSettings(config, options, mainSettings, configName === 'Debug'),
       name: configName,
     };
     configs[`${uuid}_comment`] = configName;
@@ -357,10 +510,11 @@ function ensureEmbedded(project, main, productRef, name) {
   }
 }
 
-function withExtensionTarget(config, options) {
+function withExtensionTargets(config, options) {
   return withXcodeProject(config, (mod) => {
     const project = mod.modResults;
     writeExtensionFiles(mod.modRequest.platformProjectRoot, mod, options);
+    writeWidgetFiles(mod.modRequest.platformProjectRoot, mod, options);
 
     const main = findTarget(
       project,
@@ -370,32 +524,34 @@ function withExtensionTarget(config, options) {
     const mainConfigs = buildConfigurations(project, main.target.buildConfigurationList);
     const mainSettings = (mainConfigs.find((c) => c.name === 'Release') ?? mainConfigs[0])?.buildSettings ?? {};
 
-    let extension = findTarget(project, (target) => unquote(target.name) === options.extensionName);
-    if (extension) {
-      // Refresh the settings (team, deployment target, bundle id may have changed).
-      for (const buildConfig of buildConfigurations(project, extension.target.buildConfigurationList)) {
-        buildConfig.buildSettings = extensionBuildSettings(
-          mod,
-          options,
-          mainSettings,
-          buildConfig.name === 'Debug'
+    for (const spec of extensionSpecs(options)) {
+      let extension = findTarget(project, (target) => unquote(target.name) === spec.name);
+      if (extension) {
+        // Refresh the settings (team, deployment target, bundle id may have changed).
+        for (const buildConfig of buildConfigurations(project, extension.target.buildConfigurationList)) {
+          buildConfig.buildSettings = spec.buildSettings(
+            mod,
+            options,
+            mainSettings,
+            buildConfig.name === 'Debug'
+          );
+        }
+        extension = { uuid: extension.uuid, productRef: extension.target.productReference };
+        const dependencies = section(project, 'PBXTargetDependency');
+        const linked = main.target.dependencies.some(
+          (ref) => dependencies[ref.value]?.target === extension.uuid
         );
+        if (!linked) project.addTargetDependency(main.uuid, [extension.uuid]);
+      } else {
+        extension = createExtensionTarget(project, mod, options, spec, main, mainSettings);
       }
-      extension = { uuid: extension.uuid, productRef: extension.target.productReference };
-      const dependencies = section(project, 'PBXTargetDependency');
-      const linked = main.target.dependencies.some(
-        (ref) => dependencies[ref.value]?.target === extension.uuid
-      );
-      if (!linked) project.addTargetDependency(main.uuid, [extension.uuid]);
-    } else {
-      extension = createExtensionTarget(project, mod, options, main, mainSettings);
+      ensureEmbedded(project, main, extension.productRef, spec.name);
     }
-    ensureEmbedded(project, main, extension.productRef, options.extensionName);
     return mod;
   });
 }
 
-/** Lets EAS Build provision the extension's App ID and profile alongside the app's. */
+/** Lets EAS Build provision the extensions' App IDs and profiles alongside the app's. */
 function withEasAppExtension(config, options) {
   const bundleIdentifier = `${config.ios?.bundleIdentifier}.${options.extensionName}`;
   const extra = (config.extra = config.extra ?? {});
@@ -414,15 +570,22 @@ function withEasAppExtension(config, options) {
       },
     });
   }
+  if (!extensions.some((entry) => entry.targetName === options.widgetName)) {
+    extensions.push({
+      targetName: options.widgetName,
+      bundleIdentifier: `${config.ios?.bundleIdentifier}.${options.widgetName}`,
+      entitlements: {},
+    });
+  }
   return config;
 }
 
 function withOpngwPush(config, rawOptions) {
-  const options = resolveOptions(rawOptions);
+  const options = resolveOptions(rawOptions, config);
   config = withEasAppExtension(config, options);
   config = withAppEntitlements(config, options);
   config = withAppInfoPlist(config, options);
-  config = withExtensionTarget(config, options);
+  config = withExtensionTargets(config, options);
   return config;
 }
 

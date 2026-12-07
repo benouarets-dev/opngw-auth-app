@@ -91,7 +91,15 @@ public class OpngwPushModule: Module {
   public func definition() -> ModuleDefinition {
     Name("OpngwPush")
 
-    Events("onResponse", "onNotification")
+    Events(
+      "onResponse", "onNotification",
+      "onLiveActivityToken", "onActivityStarted", "onActivityToken"
+    )
+
+    OnCreate {
+      LiveActivityCenter.shared.module = self
+      LiveActivityCenter.shared.start()
+    }
 
     /// `$(AppIdentifierPrefix)<keychainAccessGroup>` as resolved at build time (app.plugin.js), or null.
     Constant("sharedKeychainGroup") { () -> String? in
@@ -146,6 +154,26 @@ public class OpngwPushModule: Module {
         return UNNotificationCategory(identifier: id, actions: actions, intentIdentifiers: [])
       }
       UNUserNotificationCenter.current().setNotificationCategories(Set(made))
+    }
+
+    /// The latest push-to-start token of sign-in Live Activities as hex (iOS 17.2+), or null.
+    AsyncFunction("liveActivityToken") { () -> String? in
+      LiveActivityCenter.shared.liveActivityToken()
+    }
+
+    /// The running sign-in Live Activities: `[{ activityId, pushToken?, status, expiresAt, active }]`.
+    Function("liveActivities") { () -> [[String: Any]] in
+      LiveActivityCenter.shared.activities()
+    }
+
+    /// Ends every sign-in Live Activity with the final `status`; resolves how many.
+    AsyncFunction("endAll") { (status: String) async -> Int in
+      await LiveActivityCenter.shared.endAll(status: status, onlyExpired: false)
+    }
+
+    /// Ends the sign-in Live Activities whose request expired; resolves how many.
+    AsyncFunction("endExpired") { () async -> Int in
+      await LiveActivityCenter.shared.endAll(status: "expired", onlyExpired: true)
     }
 
     /**
