@@ -1,12 +1,22 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { Alert } from 'react-native';
 
 import { pendingChallenges } from '@/lib/challenges';
 import { t } from '@/lib/i18n';
-import { connectionTitle, useConnections, type Connection } from '@/lib/opngw';
-import { checkPendingOnce } from '@/lib/push';
+import {
+  connectionTitle,
+  disconnect,
+  setConnectionAlias,
+  setPush,
+  useConnections,
+  type Connection,
+} from '@/lib/opngw';
+import { checkPending, checkPendingOnce } from '@/lib/push';
 
-import { Row } from './native';
+import { NativeConnectionRow } from './swift-connection-row';
+import { toast } from './toast';
+import type { RowAction } from './types';
 
 /**
  * The connected opngw accounts and, per console, the newest sign-in waiting for an answer. Loaded
@@ -46,7 +56,8 @@ export function useConnectionsWithRequests(): {
 
 /**
  * One opngw account: a device still to confirm, a waiting sign-in (a tap opens it) or its status
- * (a tap opens the account).
+ * (a tap opens the account). Touch and hold or swipe: check for requests, notifications, alias,
+ * disconnect.
  */
 export function ConnectionRow({
   connection: c,
@@ -60,13 +71,67 @@ export function ConnectionRow({
 
   function open() {
     if (c.pending) router.push({ pathname: '/pairing', params: { origin: c.origin } });
-    else if (waiting)
+    else if (waiting) {
       router.push({ pathname: '/challenge', params: { origin: c.origin, id: waiting } });
-    else router.push({ pathname: '/connection', params: { origin: c.origin } });
+    } else router.push({ pathname: '/connection', params: { origin: c.origin } });
   }
 
+  async function togglePush() {
+    try {
+      const result = await setPush(c, !c.push);
+      if (result === 'denied') Alert.alert(t('push.denied'));
+      if (result === 'unavailable') toast(t('push.unavailable'), 'info');
+    } catch {
+      toast(t('push.unavailable'), 'info');
+    }
+  }
+
+  function editAlias() {
+    Alert.prompt(
+      t('alias.title'),
+      t('alias.hint'),
+      (alias) => {
+        if (alias !== undefined) void setConnectionAlias(c.origin, alias);
+      },
+      'plain-text',
+      c.alias ?? ''
+    );
+  }
+
+  function confirmDisconnect() {
+    Alert.alert(t('opngw.disconnectConfirm', host), t('opngw.disconnectHint'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('opngw.disconnect'),
+        style: 'destructive',
+        onPress: () => void disconnect(c.origin),
+      },
+    ]);
+  }
+
+  const alias: RowAction = {
+    label: c.alias ? t('alias.change') : t('alias.set'),
+    icon: { sf: 'pencil', md: 'edit' },
+    tint: '#8E8E93',
+    onPress: editAlias,
+  };
+  const push: RowAction = {
+    label: c.push ? t('connection.pushOff') : t('connection.pushOn'),
+    icon: c.push
+      ? { sf: 'bell.slash', md: 'notifications_off' }
+      : { sf: 'bell', md: 'notifications' },
+    tint: '#FF9F0A',
+    onPress: () => void togglePush(),
+  };
+  const remove: RowAction = {
+    label: t('opngw.disconnect'),
+    icon: { sf: 'xmark.circle', md: 'link_off' },
+    destructive: true,
+    onPress: confirmDisconnect,
+  };
+
   return (
-    <Row
+    <NativeConnectionRow
       title={connectionTitle(c)}
       subtitle={
         c.pending
@@ -75,11 +140,24 @@ export function ConnectionRow({
             ? t('home.waiting')
             : `${c.alias ? c.email || host : host} · ${c.push ? t('home.ready') : t('home.noPush')}`
       }
-      icon={{ sf: 'checkmark.shield.fill', md: 'verified_user', color: '#0C0E12' }}
-      tile
+      attention={c.pending === true || waiting !== null}
       badge={c.pending ? '!' : waiting ? '1' : undefined}
-      chevron
       onPress={open}
+      menu={
+        c.pending
+          ? [alias, remove]
+          : [
+              {
+                label: t('connection.check'),
+                icon: { sf: 'arrow.clockwise', md: 'refresh' },
+                onPress: () => void checkPending([c.origin]),
+              },
+              push,
+              alias,
+              remove,
+            ]
+      }
+      swipe={c.pending ? [remove, alias] : [remove, alias, push]}
     />
   );
 }

@@ -73,6 +73,8 @@ const en = {
 
   'connection.push': 'Sign-in requests by notification',
   'connection.check': 'Check for requests',
+  'connection.pushOn': 'Turn on notifications',
+  'connection.pushOff': 'Turn off notifications',
   'connection.noRequests': 'No open sign-in requests',
   'connection.account': 'Account',
   'connection.console': 'Console',

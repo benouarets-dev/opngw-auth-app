@@ -1,14 +1,4 @@
-import {
-  Button,
-  ContextMenu,
-  Gauge,
-  HStack,
-  Spacer,
-  SwipeActions,
-  Text,
-  VStack,
-  ZStack,
-} from '@expo/ui/swift-ui';
+import { Button, Gauge, HStack, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
 import {
   Animation,
   accessibilityElement,
@@ -22,7 +12,6 @@ import {
   foregroundStyle,
   frame,
   gaugeStyle,
-  labelStyle,
   lineLimit,
   monospacedDigit,
   scaleEffect,
@@ -32,8 +21,8 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 
 import { SwiftUIRoot, system } from './kit/internal/apple';
+import { withNativeActions } from './swift-actions';
 import type { NativeCodeRowProps } from './swift-code-row.types';
-import type { RowAction } from './types';
 
 const RING = { normal: system.blue, soon: system.orange, last: system.red };
 /** The icon's size in the row: the ring around the initials, as large as the other rows' icons. */
@@ -128,44 +117,15 @@ export function NativeCodeRow({
     </HStack>
   );
 
-  const ordered = [...menu.filter((a) => !a.destructive), ...menu.filter((a) => a.destructive)];
   return (
     <SwiftUIRoot>
-      <SwipeActions>
-        <ContextMenu>
-          <ContextMenu.Items>
-            {ordered.map((action) => (
-              <ActionButton key={action.label} action={action} />
-            ))}
-          </ContextMenu.Items>
-          <ContextMenu.Trigger>
-            <Button onPress={onPress} modifiers={[buttonStyle('plain')]}>
-              {content}
-            </Button>
-          </ContextMenu.Trigger>
-        </ContextMenu>
-        <SwipeActions.Actions edge="trailing">
-          {swipe.map((action) => (
-            <ActionButton key={action.label} action={action} tinted />
-          ))}
-        </SwipeActions.Actions>
-      </SwipeActions>
+      {withNativeActions(
+        <Button onPress={onPress} modifiers={[buttonStyle('plain')]}>
+          {content}
+        </Button>,
+        menu,
+        swipe
+      )}
     </SwiftUIRoot>
-  );
-}
-
-function ActionButton({ action, tinted }: { action: RowAction; tinted?: boolean }) {
-  return (
-    <Button
-      label={action.label}
-      systemImage={action.icon?.sf}
-      role={action.destructive ? 'destructive' : 'default'}
-      onPress={action.onPress}
-      modifiers={[
-        ...(tinted && !action.destructive ? [tint(system.orange)] : []),
-        // Swipe actions show only their symbol; the label stays for VoiceOver.
-        ...(tinted ? [labelStyle('iconOnly')] : []),
-      ]}
-    />
   );
 }

@@ -2,9 +2,10 @@ import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import type { ColorValue } from 'react-native';
 
-import type { RowAction } from './kit/list.types';
+import type { RowAction as KitRowAction } from './kit/list.types';
 
-export type { RowAction };
+/** A row's menu or swipe action; `tint` colours it as a swipe action (iOS). */
+export type RowAction = KitRowAction & { tint?: ColorValue };
 
 // Props of the app's native building blocks. Each has an iOS implementation (SwiftUI through
 // @expo/ui, Liquid Glass on iOS 26) and an Android one (Jetpack Compose, Material 3).
