@@ -173,6 +173,8 @@ const en = {
   'settings.title': 'Settings',
   'settings.security': 'Security',
   'settings.version': 'Version',
+  'settings.developer': 'Developer',
+  'settings.product': 'opngw is a product of Benouarets DigITal.',
   'settings.codes': 'Codes on this device',
 
   'lock.toggle': 'Require Face ID',

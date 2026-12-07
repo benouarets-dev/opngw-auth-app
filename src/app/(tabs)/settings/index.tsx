@@ -8,6 +8,9 @@ import { useAccounts } from '@/lib/vault';
 import { Row, Screen, Section, ToggleRow } from '@/ui/native';
 import { showInfo } from '@/ui/tip';
 
+/** Who makes opngw and this app. */
+const DEVELOPER = 'Benouarets DigITal';
+
 /**
  * The settings tab: the app lock, the connected opngw accounts (notifications are set on each
  * account's screen), and where the keys are kept.
@@ -59,7 +62,7 @@ export default function Settings() {
           />
         </Section>
 
-        <Section>
+        <Section footer={t('settings.product')}>
           <Row
             title={t('settings.codes')}
             value={String(accounts.length)}
@@ -69,6 +72,11 @@ export default function Settings() {
             title={t('settings.version')}
             value={Constants.expoConfig?.version ?? ''}
             icon={{ sf: 'info.circle', md: 'info' }}
+          />
+          <Row
+            title={t('settings.developer')}
+            value={DEVELOPER}
+            icon={{ sf: 'building.2', md: 'business' }}
           />
         </Section>
       </Screen>

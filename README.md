@@ -1,5 +1,7 @@
 # Authenticator (opngw-auth-app)
 
+opngw is a product of Benouarets DigITal.
+
 A standalone authenticator app for iOS and Android, built with Expo / React Native. On the home
 screen it is called **Authenticator**.
 
