@@ -71,4 +71,9 @@ test('configuration', () => {
   );
   assert.ok(parseConfiguration({ ...good, push: { provider: 'none', relay_url: null } }, origin));
   assert.equal(parseConfiguration('nope', origin), null);
+  // The registry comes as a host, as on TST.
+  assert.equal(
+    parseConfiguration({ ...good, registry: 'registry.example.com' }, origin)?.registry,
+    'registry.example.com'
+  );
 });

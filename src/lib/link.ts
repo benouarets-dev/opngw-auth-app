@@ -53,6 +53,7 @@ export interface OpngwConfiguration {
   platform: string | null;
   /** The management API, e.g. `https://app.example.com/api/v1`. */
   api: string;
+  /** The registry's host (`registry.example.com`); the app does not use it. */
   registry: string | null;
   push: { provider: 'apns' | 'relay' | 'none'; relay_url: string | null };
 }
@@ -78,7 +79,13 @@ export function parseConfiguration(
   };
   const api = address(v.api, true);
   const platform = address(v.platform, false);
-  const registry = address(v.registry, false);
+  // The registry is a host name, not a URL, and only shown, never fetched from.
+  const registry =
+    v.registry === null || v.registry === undefined
+      ? null
+      : typeof v.registry === 'string'
+        ? v.registry
+        : undefined;
   const push = v.push as Record<string, unknown> | undefined;
   const provider = push?.provider;
   const relay = address(push?.relay_url, provider === 'relay');
