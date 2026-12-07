@@ -159,11 +159,17 @@ class NotificationService: UNNotificationServiceExtension {
     content.title = notification.title
     content.body = notification.body
     content.categoryIdentifier = notification.category
+    var fields: [String: Any] = notification.data
+    fields["kind"] = notification.category
+    fields["notification"] = notification.id
+    fields["origin"] = notification.session.origin
     var info = content.userInfo
-    for (key, value) in notification.data { info[key] = value }
-    info["kind"] = notification.category
-    info["notification"] = notification.id
-    info["origin"] = notification.session.origin
+    for (key, value) in fields { info[key] = value }
+    // expo-notifications hands a remote push's `userInfo["body"]` to JS as `content.data`; the same
+    // fields go there too, so apps using it see them.
+    var body = info["body"] as? [String: Any] ?? [:]
+    for (key, value) in fields { body[key] = value }
+    info["body"] = body
     content.userInfo = info
     bestAttempt = content
   }

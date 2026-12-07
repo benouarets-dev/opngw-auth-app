@@ -53,7 +53,8 @@ POST /api/v1/app/notifications/ack
 
 For a sign-in, `category` is `mfa_challenge`, the body is "Approve the sign-in of <email> to
 <host>?" and `data.challenge` holds the id. The extension sets `categoryIdentifier = category` and
-`userInfo = data + { kind, notification, origin }`. The apps read `kind: "mfa_challenge"`,
+`userInfo = data + { kind, notification, origin }`, also under `userInfo.body`, which is what
+expo-notifications passes to JS as `content.data` for a remote push. The apps read `kind: "mfa_challenge"`,
 `challenge` (`[A-Za-z0-9_-]{1,128}`) and `origin`. The opngw app ignores a push whose origin is
 not its session's, and Authenticator uses `origin` to pick the connection. The category has two
 actions: **Review** opens the app and **Deny** answers from the notification (device must be
@@ -95,10 +96,6 @@ Rules for the control plane:
 
 - Control plane (opngw-ceo): the endpoints above, the challenge state, the notifications feed
   and the sign-in page that shows the number and waits (poll or SSE).
-- The extension writes the notification's fields at the top level of `userInfo`, but
-  expo-notifications passes only `userInfo["body"]` of a remote push to JS. Until the extension
-  also writes them under `body`, a tap on a sign-in push does not open the confirmation (both apps
-  read `content.data` defensively).
 - The console's `/app/authorize` must accept Authenticator's redirect `opngw-auth://auth`
   (the opngw app uses `opngw://auth`).
 - Deny from the notification while the app is not running needs a background notification task
