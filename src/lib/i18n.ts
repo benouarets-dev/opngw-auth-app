@@ -9,7 +9,7 @@ const en = {
   'info.label': 'More info',
   'tips.codes.title': 'Quick tips',
   'tips.codes':
-    'Tap a code to copy it. Hold for more options. Swipe right to pin, left to rename or delete.',
+    'Tap a code to copy it. Touch and hold for more, like copying the next code or pinning it. Swipe to delete or pin.',
   'info.add':
     'The key is next to the QR code, often behind “Can’t scan?”. Paste it, or the whole otpauth:// link. Leave the advanced options alone unless the service tells you otherwise.',
   'info.connect':
@@ -22,12 +22,13 @@ const en = {
   'info.pending': 'Your console shows the number next to this device, under Mobile apps.',
   'info.account':
     'This key only lives on this iPhone. It’s not in iCloud or any backup, so keep the service’s recovery codes in case you switch phones.',
+  'codes.seconds': '%ss',
   'common.cancel': 'Cancel',
   'common.close': 'Close',
   'common.error': 'Something went wrong',
   'common.ok': 'OK',
 
-  'tab.signIn': 'Sign-in',
+  'tab.signIn': 'Home',
   'home.confirmDevice': 'Confirm this device with the number in your console',
   'home.noAccounts': 'No opngw account yet',
   'home.noAccountsHint': 'Connect your opngw account to approve sign-ins from this iPhone.',
@@ -60,7 +61,7 @@ const en = {
   'alias.set': 'Set alias',
   'alias.change': 'Change alias',
   'account.footer': '%s · %s digits · every %s seconds · added %s',
-  'tab.codes': 'Codes',
+  'tab.codes': 'Sign-in',
   'tab.settings': 'Settings',
 
   'home.ready': 'Notifications on',
