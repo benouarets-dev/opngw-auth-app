@@ -25,6 +25,27 @@ const label = color('labelColor', '?android:attr/textColorPrimary');
 const secondary = color('secondaryLabelColor', '?android:attr/textColorSecondary');
 const fill = color('secondarySystemGroupedBackground', '?android:attr/colorBackgroundFloating');
 const red = color('systemRed', '@android:color/holo_red_dark');
+const track = color('tertiarySystemFill', '@android:color/darker_gray');
+const tint = color('systemBlue', '@android:color/holo_blue_dark');
+
+/** From here on the countdown turns red. */
+const HURRY = 20;
+
+/** Seconds until `expires` (ISO), counted down every second; 0 once passed, null before. */
+function useSecondsLeft(expires: string | null): number | null {
+  const [left, setLeft] = useState<number | null>(null);
+  useEffect(() => {
+    if (!expires) return;
+    const update = () => setLeft(Math.max(0, Math.ceil((Date.parse(expires) - Date.now()) / 1000)));
+    update();
+    const timer = setInterval(update, 1000);
+    return () => clearInterval(timer);
+  }, [expires]);
+  return left;
+}
+
+const clock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 export interface ChallengeViewProps {
   /** The console the sign-in is for, shown as its host. */
@@ -49,6 +70,13 @@ type State =
 export function ChallengeView({ origin, load, approve, deny, done }: ChallengeViewProps) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);
+  const open = state.kind === 'open' ? state.challenge : null;
+  const left = useSecondsLeft(open?.expires_at ?? null);
+  const total = open
+    ? Math.max(1, (Date.parse(open.expires_at) - Date.parse(open.created_at)) / 1000)
+    : 1;
+  // Expired while open: the choice is locked and the screen says so (the server refuses it too).
+  const expired = open !== null && left === 0;
 
   useEffect(() => {
     load()
@@ -73,7 +101,7 @@ export function ChallengeView({ origin, load, approve, deny, done }: ChallengeVi
   }, []);
 
   async function choose(number: number) {
-    if (busy) return;
+    if (busy || expired) return;
     if (canConfirmWithBiometrics() && !(await confirmWithBiometrics(t('challenge.prompt')))) return;
     setBusy(true);
     try {
@@ -164,26 +192,59 @@ export function ChallengeView({ origin, load, approve, deny, done }: ChallengeVi
           ]}
         />
       </View>
-      <Text style={styles.question}>{t('challenge.question')}</Text>
+      <View style={styles.countdown} accessibilityLiveRegion="polite">
+        <Text
+          style={[
+            styles.countdownText,
+            { color: expired || (left ?? 99) <= HURRY ? red : secondary },
+          ]}>
+          {expired ? t('challenge.expiredNow') : t('challenge.expiresIn', clock(left ?? 0))}
+        </Text>
+        <View style={styles.track}>
+          <View
+            style={[
+              styles.bar,
+              {
+                width: `${Math.min(100, ((left ?? total) / total) * 100)}%`,
+                backgroundColor: (left ?? 99) <= HURRY ? red : tint,
+              },
+            ]}
+          />
+        </View>
+      </View>
+      <Text style={styles.question}>
+        {expired ? t('challenge.expiredHint') : t('challenge.question')}
+      </Text>
       <View style={styles.numbers}>
         {challenge.numbers.map((number) => (
           <Pressable
             key={number}
-            disabled={busy}
+            disabled={busy || expired}
             onPress={() => void choose(number)}
             accessibilityRole="button"
             accessibilityLabel={t('challenge.choose', String(number))}
-            style={({ pressed }) => [styles.number, { opacity: pressed || busy ? 0.5 : 1 }]}>
+            style={({ pressed }) => [
+              styles.number,
+              { opacity: expired ? 0.3 : pressed || busy ? 0.5 : 1 },
+            ]}>
             <Text style={styles.numberText}>{number}</Text>
           </Pressable>
         ))}
       </View>
-      <Pressable disabled={busy} onPress={() => void refuse(false)} style={styles.link}>
-        <Text style={[styles.linkText, { color: red }]}>{t('challenge.deny')}</Text>
-      </Pressable>
-      <Pressable disabled={busy} onPress={confirmReport} style={styles.link}>
-        <Text style={[styles.linkText, { color: secondary }]}>{t('challenge.notMe')}</Text>
-      </Pressable>
+      {expired ? (
+        <Pressable onPress={done} style={styles.link}>
+          <Text style={[styles.linkText, { color: tint }]}>{t('common.close')}</Text>
+        </Pressable>
+      ) : (
+        <>
+          <Pressable disabled={busy} onPress={() => void refuse(false)} style={styles.link}>
+            <Text style={[styles.linkText, { color: red }]}>{t('challenge.deny')}</Text>
+          </Pressable>
+          <Pressable disabled={busy} onPress={confirmReport} style={styles.link}>
+            <Text style={[styles.linkText, { color: secondary }]}>{t('challenge.notMe')}</Text>
+          </Pressable>
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -194,6 +255,15 @@ const styles = StyleSheet.create({
   heading: { fontSize: 28, fontWeight: '700', color: label, textAlign: 'center', marginTop: 12 },
   sub: { fontSize: 16, color: secondary, textAlign: 'center' },
   details: { minHeight: 120 },
+  countdown: { gap: 6, marginTop: 4 },
+  countdownText: {
+    fontSize: 15,
+    fontWeight: '600',
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+  },
+  track: { height: 4, borderRadius: 2, backgroundColor: track, overflow: 'hidden' },
+  bar: { height: 4, borderRadius: 2 },
   question: { fontSize: 17, fontWeight: '600', color: label, textAlign: 'center', marginTop: 8 },
   numbers: { flexDirection: 'row', justifyContent: 'center', gap: 14, marginVertical: 8 },
   number: {

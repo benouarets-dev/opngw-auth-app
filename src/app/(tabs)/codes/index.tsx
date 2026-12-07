@@ -5,13 +5,14 @@ import { Alert } from 'react-native';
 
 import { copyCode } from '@/lib/codes';
 import { t } from '@/lib/i18n';
-import { deleteAccount, subtitle, title, useAccounts, type Account } from '@/lib/vault';
+import { deleteAccount, title, useAccounts, type Account } from '@/lib/vault';
+import { CodeListRow } from '@/ui/code-list-row';
 import { Empty, Row, Screen, Section } from '@/ui/native';
 import { toast } from '@/ui/toast';
 
 /**
- * The codes tab: every service with two-step sign-in codes, one row each like other authenticator
- * apps. The code is one tap away on the account's screen; a swipe or a long press copies it.
+ * The codes tab: every service with two-step sign-in codes, one row each with its current code and
+ * the seconds it stays valid. A tap opens the account; a swipe or a long press copies the code.
  */
 export default function Codes() {
   const accounts = useAccounts();
@@ -81,14 +82,10 @@ export default function Codes() {
       <Screen>
         <Section>
           {shown.map((account) => (
-            <Row
+            <CodeListRow
               key={account.id}
-              title={title(account)}
-              subtitle={subtitle(account)}
-              avatar={title(account)}
-              chevron
-              onPress={() => router.push({ pathname: '/account/[id]', params: { id: account.id } })}
-              menu={[
+              account={account}
+              actions={[
                 {
                   label: t('codes.copy'),
                   icon: { sf: 'doc.on.doc', md: 'content_copy' },
@@ -98,13 +95,6 @@ export default function Codes() {
                   label: t('account.delete'),
                   destructive: true,
                   onPress: () => confirmDelete(account),
-                },
-              ]}
-              swipeActions={[
-                {
-                  label: t('codes.copy'),
-                  icon: { sf: 'doc.on.doc', md: 'content_copy' },
-                  onPress: () => void copy(account),
                 },
               ]}
             />

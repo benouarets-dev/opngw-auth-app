@@ -17,6 +17,7 @@ const en = {
   'home.noAccountsHint':
     'Connect your opngw account to confirm its sign-ins here, with the number your browser shows and Face ID.',
   'codes.copy': 'Copy code',
+  'codes.seconds': '%ss',
   'codes.copied': 'Code copied',
   'account.code': 'One-time password code',
   'account.remaining': '%s seconds left',
@@ -173,6 +174,9 @@ const en = {
   'challenge.approved': 'Sign-in approved',
   'challenge.denied': 'Sign-in denied',
   'challenge.expired': 'This request is no longer open',
+  'challenge.expiresIn': 'Expires in %s',
+  'challenge.expiredNow': 'Expired',
+  'challenge.expiredHint': 'This request ran out. Sign in again in your browser for a new one.',
   'challenge.wrong': 'Wrong number',
   'challenge.wrongHint': 'The sign-in was denied. Sign in again in your browser.',
   'challenge.unavailable': 'Sign-in request not found',
