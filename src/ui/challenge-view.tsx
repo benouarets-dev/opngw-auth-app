@@ -1,16 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
-import {
-  Alert,
-  Platform,
-  PlatformColor,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Alert, Platform, PlatformColor, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Challenge } from '@/lib/challenges';
 import { formatDateTime } from '@/lib/format';
@@ -141,15 +132,18 @@ export function ChallengeView({ origin, load, approve, deny, done }: ChallengeVi
     ]);
   }
 
-  if (state.kind === 'loading') return <View style={styles.fill} />;
+  // The sheet takes the height of its content, so every state has a size of its own.
+  if (state.kind === 'loading') return <View style={styles.state} />;
   if (state.kind === 'error') {
     return (
-      <Empty
-        title={t('challenge.unavailable')}
-        description={state.message}
-        icon={{ sf: 'exclamationmark.triangle', md: 'warning' }}
-        action={{ label: t('common.close'), onPress: done }}
-      />
+      <View style={styles.state}>
+        <Empty
+          title={t('challenge.unavailable')}
+          description={state.message}
+          icon={{ sf: 'exclamationmark.triangle', md: 'warning' }}
+          action={{ label: t('common.close'), onPress: done }}
+        />
+      </View>
     );
   }
   if (state.kind === 'answered') {
@@ -160,12 +154,14 @@ export function ChallengeView({ origin, load, approve, deny, done }: ChallengeVi
       wrong: { title: t('challenge.wrong'), sf: 'xmark.shield', md: 'gpp_bad' },
     }[state.result];
     return (
-      <Empty
-        title={look.title}
-        description={state.result === 'wrong' ? t('challenge.wrongHint') : undefined}
-        icon={{ sf: look.sf as 'checkmark.shield', md: look.md as 'verified_user' }}
-        action={{ label: t('common.close'), onPress: done }}
-      />
+      <View style={styles.state}>
+        <Empty
+          title={look.title}
+          description={state.result === 'wrong' ? t('challenge.wrongHint') : undefined}
+          icon={{ sf: look.sf as 'checkmark.shield', md: look.md as 'verified_user' }}
+          action={{ label: t('common.close'), onPress: done }}
+        />
+      </View>
     );
   }
 
@@ -194,7 +190,7 @@ export function ChallengeView({ origin, load, approve, deny, done }: ChallengeVi
           </Stack.Toolbar.Menu>
         </Stack.Toolbar>
       )}
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
+      <View style={styles.page}>
         <View style={styles.origin}>
           <Text style={styles.heading} accessibilityRole="header">
             {t('challenge.heading')}
@@ -253,14 +249,14 @@ export function ChallengeView({ origin, load, approve, deny, done }: ChallengeVi
             <Button label={t('common.close')} variant="tonal" onPress={done} fullWidth />
           </View>
         ) : null}
-      </ScrollView>
+      </View>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  page: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 24, gap: 20, flexGrow: 1 },
+  page: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28, gap: 20 },
+  state: { height: 380 },
   origin: { gap: 8 },
   heading: { fontSize: 22, fontWeight: '700', color: label, textAlign: 'center' },
   sub: { fontSize: 16, color: secondary, textAlign: 'center', marginBottom: 4 },
@@ -277,5 +273,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   numberText: { fontSize: 38, fontWeight: '700', color: label, fontVariant: ['tabular-nums'] },
-  actions: { marginTop: 'auto' },
+  actions: {},
 });

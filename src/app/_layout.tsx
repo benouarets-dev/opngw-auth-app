@@ -73,7 +73,8 @@ export default function RootLayout() {
                 title: t('challenge.title'),
                 presentation: 'formSheet',
                 sheetGrabberVisible: true,
-                sheetAllowedDetents: [1],
+                // As tall as the request needs, not the whole screen.
+                sheetAllowedDetents: 'fitToContents',
                 // Answered with a choice, not by swiping it away.
                 gestureEnabled: false,
               }}
