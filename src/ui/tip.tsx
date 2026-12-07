@@ -1,7 +1,7 @@
 import { useTheme } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '@/lib/i18n';
 
@@ -51,6 +51,17 @@ export function Tip({ id, title, text }: { id: string; title: string; text: stri
       </Pressable>
     </View>
   );
+}
+
+/**
+ * iOS refuses notifications for the app (turned off, or the question was declined once and is not
+ * asked again): says so, with a way straight to the app's settings.
+ */
+export function askToAllowNotifications() {
+  Alert.alert(t('push.deniedTitle'), t('push.denied'), [
+    { text: t('common.cancel'), style: 'cancel' },
+    { text: t('push.openSettings'), onPress: () => void Linking.openSettings() },
+  ]);
 }
 
 /** Shows a screen's explanation, for an info button in the navigation bar. */

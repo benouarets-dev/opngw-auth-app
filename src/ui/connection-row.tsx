@@ -16,6 +16,7 @@ import { checkPending, checkPendingOnce } from '@/lib/push';
 
 import { NativeConnectionRow } from './swift-connection-row';
 import { toast } from './toast';
+import { askToAllowNotifications } from './tip';
 import type { RowAction } from './types';
 
 /**
@@ -79,7 +80,7 @@ export function ConnectionRow({
   async function togglePush() {
     try {
       const result = await setPush(c, !c.push);
-      if (result === 'denied') Alert.alert(t('push.denied'));
+      if (result === 'denied') askToAllowNotifications();
       if (result === 'unavailable') toast(t('push.unavailable'), 'info');
     } catch {
       toast(t('push.unavailable'), 'info');

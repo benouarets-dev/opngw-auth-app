@@ -222,7 +222,10 @@ const en = {
   'connect.https': 'The address must use https.',
   'connect.invalid': 'Enter a valid address.',
 
-  'push.denied': 'Allow notifications for Authenticator in Settings to get sign-in requests.',
+  'push.deniedTitle': 'Notifications are off',
+  'push.denied':
+    'Turn on notifications for Authenticator in Settings to get sign-in requests right away.',
+  'push.openSettings': 'Open Settings',
   'push.unavailable':
     'This console doesn’t send notifications yet. You’ll see requests when you open the app.',
 

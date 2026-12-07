@@ -8,7 +8,7 @@ import { CLOUD_ORIGIN, connect, normalizeOrigin } from '@/lib/opngw';
 import { Field } from '@/ui/form';
 import { Row, Screen, Section } from '@/ui/native';
 import { toast } from '@/ui/toast';
-import { showInfo } from '@/ui/tip';
+import { askToAllowNotifications, showInfo } from '@/ui/tip';
 
 /**
  * Connects an opngw account for sign-in confirmations. The way to do it is the QR code the console
@@ -44,7 +44,7 @@ export default function Connect() {
       }
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       // Push not ready is no error: the connection works, requests show when the app opens.
-      if (result.push === 'denied') Alert.alert(t('push.denied'));
+      if (result.push === 'denied') askToAllowNotifications();
       else toast(t('connect.done'));
       router.back();
     } catch (error) {

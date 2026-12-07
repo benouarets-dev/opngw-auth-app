@@ -16,7 +16,7 @@ import { HistoryRow } from '@/ui/history-row';
 import { DetailList } from '@/ui/kit';
 import { Empty, Row, Screen, Section, ToggleRow } from '@/ui/native';
 import { toast } from '@/ui/toast';
-import { showInfo } from '@/ui/tip';
+import { askToAllowNotifications, showInfo } from '@/ui/tip';
 
 /** How many past sign-in requests the account page lists; the rest are under Show all. */
 const HISTORY = 5;
@@ -60,7 +60,7 @@ export default function ConnectionDetail() {
   async function togglePush(current: Connection, on: boolean) {
     try {
       const result = await setPush(current, on);
-      if (result === 'denied') Alert.alert(t('push.denied'));
+      if (result === 'denied') askToAllowNotifications();
       if (result === 'unavailable') toast(t('push.unavailable'), 'info');
     } catch (error) {
       // The console's push delivery is not ready yet: said quietly, not as an error.
