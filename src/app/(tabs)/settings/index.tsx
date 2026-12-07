@@ -50,40 +50,33 @@ export default function Settings() {
           />
         </Section>
 
-        {connections.some((c) => !c.pending) ? (
-          <Section title={t('settings.notifications')}>
-            {connections
-              .filter((c) => !c.pending)
-              .map((c) => (
-                <ToggleRow
-                  key={c.origin}
-                  icon={{ sf: 'bell.badge', md: 'notifications' }}
-                  title={connectionTitle(c)}
-                  value={c.push}
-                  onChange={(on) => void togglePush(c, on)}
-                />
-              ))}
-          </Section>
-        ) : null}
-
-        <Section title={t('opngw.title')}>
-          {connections.map((connection) => {
-            const host = connection.origin.replace(/^https?:\/\//, '');
-            return (
+        {connections.map((connection, index) => {
+          const host = connection.origin.replace(/^https?:\/\//, '');
+          // Each account with its own switch: details and notifications together.
+          return (
+            <Section key={connection.origin} title={index === 0 ? t('opngw.title') : undefined}>
               <Row
-                key={connection.origin}
                 title={connectionTitle(connection)}
                 subtitle={host}
                 icon={{ sf: 'checkmark.shield.fill', md: 'verified_user', color: '#0C0E12' }}
                 tile
-                value={connection.push ? t('opngw.active') : t('opngw.paused')}
                 chevron
                 onPress={() =>
                   router.push({ pathname: '/connection', params: { origin: connection.origin } })
                 }
               />
-            );
-          })}
+              {connection.pending ? null : (
+                <ToggleRow
+                  icon={{ sf: 'bell.badge', md: 'notifications' }}
+                  title={t('settings.notifications')}
+                  value={connection.push}
+                  onChange={(on) => void togglePush(connection, on)}
+                />
+              )}
+            </Section>
+          );
+        })}
+        <Section title={connections.length === 0 ? t('opngw.title') : undefined}>
           <Row
             title={t('opngw.connect')}
             icon={{ sf: 'plus.circle', md: 'add_circle' }}
