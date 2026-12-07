@@ -1,12 +1,19 @@
 import { Stack, router } from 'expo-router';
 
+import { Alert } from 'react-native';
+
 import { t } from '@/lib/i18n';
+import { canConfirmWithBiometrics, setLockEnabled, useLockEnabled } from '@/lib/lock';
+import { setPush, type Connection } from '@/lib/opngw';
 import { sorted, useAccounts, useSortOrder } from '@/lib/vault';
 import { CodeListRow } from '@/ui/code-list-row';
 import { ConnectionRow, useConnectionsWithRequests } from '@/ui/connection-row';
 import { StatusHero } from '@/ui/kit';
 import { Row, Screen, Section } from '@/ui/native';
 import { showInfo } from '@/ui/tip';
+import { toast } from '@/ui/toast';
+
+const host = (c: Connection) => c.origin.replace(/^https?:\/\//, '');
 
 /** How many recently used codes Home shows besides the favorites. */
 const RECENT = 3;
@@ -20,6 +27,7 @@ export default function Home() {
   const { connections, pending, refresh } = useConnectionsWithRequests();
   const order = useSortOrder();
   const accounts = useAccounts();
+  const lock = useLockEnabled();
   const favorites = sorted(accounts, order).filter((a) => a.pinned);
   const recent = accounts
     .filter((a) => !a.pinned && a.used_at)
@@ -27,6 +35,10 @@ export default function Home() {
     .slice(0, RECENT);
 
   const waiting = connections.filter((c) => pending[c.origin]).length;
+  // Active accounts without notifications: requests only show when the app is opened.
+  const silent = connections.filter((c) => !c.pending && !c.push);
+  const suggestLock =
+    !lock && canConfirmWithBiometrics() && connections.length + accounts.length > 0;
   const toConfirm = connections.filter((c) => c.pending).length;
   const status = waiting
     ? {
@@ -51,10 +63,30 @@ export default function Home() {
           }
         : {
             title: t('home.statusOk'),
-            subtitle: t('home.statusOkHint'),
+            subtitle:
+              connections.length === 0
+                ? t('home.statusOkCodes')
+                : silent.length === 0
+                  ? t('home.statusOkPush')
+                  : t('home.statusOkNoPush', silent.map(host).join(', ')),
             icon: { sf: 'checkmark.shield.fill', md: 'verified_user' } as const,
             tone: 'success' as const,
           };
+
+  async function turnOnLock() {
+    if (await setLockEnabled(true, t('lock.prompt'))) toast(t('home.lockOn'));
+  }
+
+  async function turnOnPush(connection: Connection) {
+    try {
+      const result = await setPush(connection, true);
+      if (result === 'ok') toast(t('home.pushOn'));
+      else if (result === 'denied') Alert.alert(t('push.denied'));
+      else toast(t('push.unavailable'), 'info');
+    } catch {
+      toast(t('push.unavailable'), 'info');
+    }
+  }
 
   return (
     <>
@@ -81,8 +113,26 @@ export default function Home() {
             icon={status.icon}
             tone={status.tone}
           />
+          {suggestLock ? (
+            <Row
+              title={t('home.suggestLock')}
+              subtitle={t('home.suggestLockHint')}
+              icon={{ sf: 'faceid', md: 'fingerprint', color: '#34C759' }}
+              tile
+              onPress={() => void turnOnLock()}
+            />
+          ) : null}
+          {silent.map((c) => (
+            <Row
+              key={c.origin}
+              title={t('home.suggestPush', host(c))}
+              subtitle={t('home.suggestPushHint')}
+              icon={{ sf: 'bell.badge.fill', md: 'notifications', color: '#FF3B30' }}
+              tile
+              onPress={() => void turnOnPush(c)}
+            />
+          ))}
         </Section>
-
 
         {accounts.length > 0 ? (
           <Section title={t('codes.favorites')}>
