@@ -3,6 +3,7 @@ import {
   accessibilityLabel as a11yLabel,
   buttonBorderShape,
   buttonStyle,
+  controlSize,
   labelStyle,
 } from '@expo/ui/swift-ui/modifiers';
 
@@ -24,6 +25,8 @@ export function IconMenu({ label, icon, items }: IconMenuProps) {
           labelStyle('iconOnly'),
           buttonStyle('glass'),
           buttonBorderShape('circle'),
+          // The system's size for bar buttons (as tall as the back and info buttons).
+          controlSize('large'),
           a11yLabel(label),
         ]}>
         {ordered.map((item) => (
