@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { Link } from 'expo-router';
+import { Link, useTheme } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
@@ -76,6 +76,7 @@ export function CodeListRow({
   last?: boolean;
 }) {
   const current = useCode(account);
+  const { colors } = useTheme();
   const [copied, setCopied] = useState(false);
   const swipe = useRef<SwipeableMethods>(null);
   const name = title(account);
@@ -105,7 +106,8 @@ export function CodeListRow({
   }
 
   const content = (
-    <View style={styles.row}>
+    // Opaque, so the swipe actions underneath show only while swiping.
+    <View style={[styles.row, { backgroundColor: colors.background }]}>
       <Monogram name={name} size={44} />
       <View style={styles.body}>
         <Text style={styles.name} numberOfLines={2}>
