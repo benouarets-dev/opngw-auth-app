@@ -259,6 +259,12 @@ export function ChallengeView({
           {t('challenge.sub', challenge.account, origin.replace(/^https?:\/\//, ''))}
         </Text>
         <View style={styles.facts}>
+          {/* Which console the sign-in is for: the platform's or a tenant's. */}
+          <Fact
+            sf={challenge.surface === 'platform' ? 'server.rack' : 'macwindow'}
+            md={challenge.surface === 'platform' ? 'dns' : 'web'}
+            text={challenge.surface === 'platform' ? t('request.platform') : t('request.console')}
+          />
           {challenge.client.location ? (
             <Fact sf="mappin.and.ellipse" md="location_on" text={challenge.client.location} />
           ) : null}
