@@ -22,6 +22,7 @@ import {
   foregroundStyle,
   frame,
   gaugeStyle,
+  labelStyle,
   lineLimit,
   monospacedDigit,
   scaleEffect,
@@ -160,7 +161,11 @@ function ActionButton({ action, tinted }: { action: RowAction; tinted?: boolean 
       systemImage={action.icon?.sf}
       role={action.destructive ? 'destructive' : 'default'}
       onPress={action.onPress}
-      modifiers={tinted && !action.destructive ? [tint(system.orange)] : []}
+      modifiers={[
+        ...(tinted && !action.destructive ? [tint(system.orange)] : []),
+        // Swipe actions show only their symbol; the label stays for VoiceOver.
+        ...(tinted ? [labelStyle('iconOnly')] : []),
+      ]}
     />
   );
 }
