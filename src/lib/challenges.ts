@@ -51,21 +51,26 @@ export function registerMfaCategory(): Promise<unknown> {
 
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 
-/** The console, challenge and chosen action of a tapped sign-in push; null for other pushes. */
-export function challengeResponse(
-  response: Notifications.NotificationResponse
-): { origin: string; challenge: string; action: 'review' | 'deny' } | null {
-  const content = response.notification.request.content;
+/** The console and challenge of a sign-in push; null for other pushes and unknown consoles. */
+export function challengeOf(
+  notification: Notifications.Notification
+): { origin: string; challenge: string } | null {
+  const content = notification.request.content;
   // Null for a remote push whose payload has no `body` (expo-notifications reads only that).
   const data = (content.data ?? {}) as { kind?: string; challenge?: string; origin?: string };
   if (content.categoryIdentifier !== MFA_CATEGORY && data.kind !== MFA_CATEGORY) return null;
   if (typeof data.challenge !== 'string' || !ID.test(data.challenge)) return null;
   if (typeof data.origin !== 'string' || !getConnection(data.origin)) return null;
-  return {
-    origin: data.origin,
-    challenge: data.challenge,
-    action: response.actionIdentifier === MFA_DENY ? 'deny' : 'review',
-  };
+  return { origin: data.origin, challenge: data.challenge };
+}
+
+/** The console, challenge and chosen action of a tapped sign-in push; null for other pushes. */
+export function challengeResponse(
+  response: Notifications.NotificationResponse
+): { origin: string; challenge: string; action: 'review' | 'deny' } | null {
+  const found = challengeOf(response.notification);
+  if (!found) return null;
+  return { ...found, action: response.actionIdentifier === MFA_DENY ? 'deny' : 'review' };
 }
 
 const path = (id: string) => `/app/mfa/challenges/${encodeURIComponent(id)}`;

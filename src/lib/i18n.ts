@@ -254,6 +254,8 @@ const en = {
   'challenge.choose': 'Number %s',
   'challenge.prompt': 'Confirm the sign-in',
   'challenge.notMe': 'It wasn’t me',
+  'challenge.denyMenu': 'Deny this sign-in',
+  'challenge.notMeHint': 'Deny and report it',
   'challenge.report': 'Deny and report',
   'challenge.reportConfirm': 'Deny and report this sign-in?',
   'challenge.reportHint':

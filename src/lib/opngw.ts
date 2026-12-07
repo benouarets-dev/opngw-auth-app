@@ -99,6 +99,11 @@ export function useConnections(): Connection[] {
   return useSyncExternalStore(subscribe, () => connections);
 }
 
+/** All connections, for code outside React. */
+export function getConnections(): Connection[] {
+  return connections;
+}
+
 export function getConnection(origin: string): Connection | undefined {
   return connections.find((c) => c.origin === origin);
 }

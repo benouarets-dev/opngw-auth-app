@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -172,93 +173,98 @@ export function ChallengeView({ origin, load, approve, deny, done }: ChallengeVi
   const where = [challenge.client.browser, challenge.client.os].filter(Boolean).join(' · ');
   const hurry = expired || (left ?? 99) <= HURRY;
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
-      <View style={styles.origin}>
-        <Text style={styles.heading} accessibilityRole="header">
-          {t('challenge.heading')}
-        </Text>
-        <Text style={styles.sub}>
-          {t('challenge.sub', challenge.account, origin.replace(/^https?:\/\//, ''))}
-        </Text>
-        <DetailList
-          items={[
-            ...(challenge.client.location
-              ? [{ label: t('challenge.location'), value: challenge.client.location }]
-              : []),
-            ...(where ? [{ label: t('challenge.device'), value: where }] : []),
-            ...(challenge.client.ip
-              ? [{ label: t('challenge.ip'), value: challenge.client.ip, mono: true }]
-              : []),
-            { label: t('challenge.time'), value: formatDateTime(challenge.created_at) },
-          ]}
-        />
-      </View>
-
-      <View style={styles.choice}>
-        <Gauge
-          value={Math.min(1, (left ?? total) / total)}
-          valueLabel={clock(left ?? 0)}
-          tone={hurry ? 'danger' : 'info'}
-          size={64}
-          accessibilityLabel={
-            expired ? t('challenge.expiredNow') : t('challenge.expiresIn', clock(left ?? 0))
-          }
-        />
-        <Text style={[styles.question, expired && { color: red }]}>
-          {expired ? t('challenge.expiredHint') : t('challenge.question')}
-        </Text>
-        <View style={styles.numbers}>
-          {challenge.numbers.map((number) => (
-            <Pressable
-              key={number}
-              disabled={busy || expired}
-              onPress={() => void choose(number)}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: busy || expired }}
-              accessibilityLabel={t('challenge.choose', String(number))}
-              style={({ pressed }) => [
-                styles.number,
-                { opacity: expired ? 0.3 : pressed || busy ? 0.5 : 1 },
-              ]}>
-              <Text style={styles.numberText}>{number}</Text>
-            </Pressable>
-          ))}
+    <>
+      {expired ? null : (
+        <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Menu title={t('challenge.denyMenu')} tintColor={red} disabled={busy}>
+            <Stack.Toolbar.Label>{t('challenge.deny')}</Stack.Toolbar.Label>
+            <Stack.Toolbar.MenuAction
+              icon="xmark.circle"
+              destructive
+              onPress={() => void refuse(false)}>
+              {t('challenge.deny')}
+            </Stack.Toolbar.MenuAction>
+            <Stack.Toolbar.MenuAction
+              icon="exclamationmark.shield"
+              destructive
+              subtitle={t('challenge.notMeHint')}
+              onPress={confirmReport}>
+              {t('challenge.notMe')}
+            </Stack.Toolbar.MenuAction>
+          </Stack.Toolbar.Menu>
+        </Stack.Toolbar>
+      )}
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
+        <View style={styles.origin}>
+          <Text style={styles.heading} accessibilityRole="header">
+            {t('challenge.heading')}
+          </Text>
+          <Text style={styles.sub}>
+            {t('challenge.sub', challenge.account, origin.replace(/^https?:\/\//, ''))}
+          </Text>
+          <DetailList
+            items={[
+              ...(challenge.client.location
+                ? [{ label: t('challenge.location'), value: challenge.client.location }]
+                : []),
+              ...(where ? [{ label: t('challenge.device'), value: where }] : []),
+              ...(challenge.client.ip
+                ? [{ label: t('challenge.ip'), value: challenge.client.ip, mono: true }]
+                : []),
+              { label: t('challenge.time'), value: formatDateTime(challenge.created_at) },
+            ]}
+          />
         </View>
-      </View>
 
-      <View style={styles.actions}>
+        <View style={styles.choice}>
+          <Gauge
+            value={Math.min(1, (left ?? total) / total)}
+            valueLabel={clock(left ?? 0)}
+            tone={hurry ? 'danger' : 'info'}
+            size={64}
+            accessibilityLabel={
+              expired ? t('challenge.expiredNow') : t('challenge.expiresIn', clock(left ?? 0))
+            }
+          />
+          <Text style={[styles.question, expired && { color: red }]}>
+            {expired ? t('challenge.expiredHint') : t('challenge.question')}
+          </Text>
+          <View style={styles.numbers}>
+            {challenge.numbers.map((number) => (
+              <Pressable
+                key={number}
+                disabled={busy || expired}
+                onPress={() => void choose(number)}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: busy || expired }}
+                accessibilityLabel={t('challenge.choose', String(number))}
+                style={({ pressed }) => [
+                  styles.number,
+                  { opacity: expired ? 0.3 : pressed || busy ? 0.5 : 1 },
+                ]}>
+                <Text style={styles.numberText}>{number}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
         {expired ? (
-          <Button label={t('common.close')} variant="tonal" onPress={done} fullWidth />
-        ) : (
-          <>
-            <Button
-              label={t('challenge.deny')}
-              variant="destructive"
-              onPress={() => void refuse(false)}
-              disabled={busy}
-              fullWidth
-            />
-            <Button
-              label={t('challenge.notMe')}
-              variant="text"
-              onPress={confirmReport}
-              disabled={busy}
-              fullWidth
-            />
-          </>
-        )}
-      </View>
-    </ScrollView>
+          <View style={styles.actions}>
+            <Button label={t('common.close')} variant="tonal" onPress={done} fullWidth />
+          </View>
+        ) : null}
+      </ScrollView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  page: { padding: 20, gap: 28, flexGrow: 1 },
+  page: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 24, gap: 20, flexGrow: 1 },
   origin: { gap: 8 },
-  heading: { fontSize: 26, fontWeight: '700', color: label, textAlign: 'center', marginTop: 8 },
+  heading: { fontSize: 22, fontWeight: '700', color: label, textAlign: 'center' },
   sub: { fontSize: 16, color: secondary, textAlign: 'center', marginBottom: 4 },
-  choice: { alignItems: 'center', gap: 14 },
+  choice: { alignItems: 'center', gap: 12 },
   question: { fontSize: 17, fontWeight: '600', color: label, textAlign: 'center' },
   numbers: { flexDirection: 'row', justifyContent: 'center', gap: 14 },
   number: {
@@ -271,5 +277,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   numberText: { fontSize: 38, fontWeight: '700', color: label, fontVariant: ['tabular-nums'] },
-  actions: { gap: 6, marginTop: 'auto' },
+  actions: { marginTop: 'auto' },
 });

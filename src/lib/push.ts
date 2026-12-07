@@ -3,24 +3,50 @@ import { router } from 'expo-router';
 import { AppState, Platform } from 'react-native';
 
 import {
+  challengeOf,
   challengeResponse,
   denyChallenge,
   pendingChallenges,
   registerMfaCategory,
 } from './challenges';
-import { getConnection, loadConnections } from './opngw';
+import { getConnection, getConnections, loadConnections } from './opngw';
 
-// Sign-in pushes: a banner even while the app is open, "Review" opens the number choice, "Deny"
-// answers from the notification. When the app comes to the front it also asks the connected
-// consoles for sign-ins waiting for an answer, for a push that got lost.
+const connectedOrigins = () => getConnections().map((c) => c.origin);
+
+// Sign-in pushes: while the app is open the request opens at once (no banner on top of it);
+// otherwise "Review" opens the number choice and "Deny" answers from the notification. When the
+// app comes to the front it also asks the connected consoles for sign-ins waiting for an answer,
+// for a push that got lost.
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
+  handleNotification: async (notification) => {
+    const request = challengeOf(notification);
+    return {
+      // The request opens in the app right away; a banner would only repeat it.
+      shouldShowBanner: request === null,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    };
+  },
+});
+
+/** Requests already opened in this run, so a push, its tap and a check never open one twice. */
+const opened = new Set<string>();
+
+/** Opens a sign-in request, once. */
+export function openChallenge(origin: string, id: string) {
+  if (opened.has(id)) return;
+  opened.add(id);
+  router.push({ pathname: '/challenge', params: { origin, id } });
+}
+
+// A push while the app is open: open its request; a push without one (the extension could not
+// fill it in) makes the app ask the consoles instead.
+Notifications.addNotificationReceivedListener((notification) => {
+  const request = challengeOf(notification);
+  if (request) openChallenge(request.origin, request.challenge);
+  else void checkPending(connectedOrigins());
 });
 
 void registerMfaCategory();
@@ -37,10 +63,7 @@ async function handle(response: Notifications.NotificationResponse) {
       await denyChallenge(connection, answer.challenge).catch(() => undefined);
     return;
   }
-  router.push({
-    pathname: '/challenge',
-    params: { origin: answer.origin, id: answer.challenge },
-  });
+  openChallenge(answer.origin, answer.challenge);
 }
 
 Notifications.addNotificationResponseReceivedListener((response) => void handle(response));
@@ -57,7 +80,7 @@ export async function checkPending(origins: string[]): Promise<void> {
     if (!connection || connection.pending) continue;
     const pending = await pendingChallenges(connection).catch(() => []);
     if (pending.length > 0) {
-      router.push({ pathname: '/challenge', params: { origin, id: pending[0].id } });
+      openChallenge(origin, pending[0].id);
       return;
     }
   }
