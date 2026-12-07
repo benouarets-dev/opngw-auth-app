@@ -44,19 +44,31 @@ export function useNow(): number {
   return useSyncExternalStore(subscribe, () => now);
 }
 
-/** The account's current code and the seconds it stays valid; null until it is made. */
-export function useCode(
-  params: OtpParams
-): { code: string; remaining: number; period: number } | null {
+/** Seconds before a change from which the next code is shown as well. */
+export const NEXT_WINDOW = 7;
+
+export interface CurrentCode {
+  code: string;
+  /** The following code, only in the last NEXT_WINDOW seconds. */
+  next: string | null;
+  remaining: number;
+  period: number;
+}
+
+/** The account's current code (and the next one shortly before it changes); null until made. */
+export function useCode(params: OtpParams): CurrentCode | null {
   const time = useNow();
   const counter = Math.floor(time / 1000 / params.period);
-  const [made, setMade] = useState<{ key: string; code: string } | null>(null);
+  const [made, setMade] = useState<{ key: string; code: string; next: string } | null>(null);
   const key = `${params.secret}:${params.algorithm}:${params.digits}:${params.period}:${counter}`;
 
   useEffect(() => {
     let live = true;
-    void totp(params, counter * params.period * 1000, digest).then((result) => {
-      if (live && result) setMade({ key, code: result.code });
+    const at = (n: number) => totp(params, n * params.period * 1000, digest);
+    void Promise.all([at(counter), at(counter + 1)]).then(([current, following]) => {
+      if (live && current && following) {
+        setMade({ key, code: current.code, next: following.code });
+      }
     });
     return () => {
       live = false;
@@ -66,6 +78,11 @@ export function useCode(
   }, [key]);
 
   if (!made || made.key !== key) return null;
-  const elapsed = Math.floor(time / 1000) % params.period;
-  return { code: made.code, remaining: params.period - elapsed, period: params.period };
+  const remaining = params.period - (Math.floor(time / 1000) % params.period);
+  return {
+    code: made.code,
+    next: remaining <= NEXT_WINDOW ? made.next : null,
+    remaining,
+    period: params.period,
+  };
 }

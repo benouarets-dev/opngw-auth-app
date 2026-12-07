@@ -11,6 +11,9 @@ import { loadAccounts } from '@/lib/vault';
 import { Empty } from '@/ui/native';
 import { ToastHost } from '@/ui/toast';
 
+// A link or push that opens a sheet first still has the tabs underneath.
+export const unstable_settings = { anchor: '(tabs)' };
+
 SplashScreen.preventAutoHideAsync();
 const ready = Promise.all([loadAccounts(), loadLock(), loadConnections()]).finally(() =>
   SplashScreen.hideAsync()
@@ -45,24 +48,14 @@ export default function RootLayout() {
             headerBackButtonDisplayMode: 'minimal',
             headerShadowVisible: false,
           }}>
-          <Stack.Screen
-            name="index"
-            options={{ title: t('app.name'), headerLargeTitle: true, headerTransparent: true }}
-          />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t('app.name') }} />
           <Stack.Screen name="add" options={{ title: t('add.title'), presentation: 'formSheet' }} />
           <Stack.Screen
             name="scan"
             options={{ title: t('scan.title'), presentation: 'fullScreenModal' }}
           />
           <Stack.Screen name="account/[id]" options={{ title: '' }} />
-          <Stack.Screen
-            name="settings"
-            options={{
-              title: t('settings.title'),
-              headerLargeTitle: true,
-              headerTransparent: true,
-            }}
-          />
+          <Stack.Screen name="connection" options={{ title: '' }} />
           <Stack.Screen
             name="connect"
             options={{ title: t('connect.title'), presentation: 'formSheet' }}
@@ -74,6 +67,10 @@ export default function RootLayout() {
               presentation: 'fullScreenModal',
               gestureEnabled: false,
             }}
+          />
+          <Stack.Screen
+            name="link"
+            options={{ title: t('connect.title'), presentation: 'formSheet' }}
           />
           <Stack.Screen name="auth" options={{ headerShown: false }} />
         </Stack>

@@ -10,11 +10,34 @@ const en = {
   'common.error': 'Something went wrong',
   'common.ok': 'OK',
 
+  'tab.codes': 'Codes',
+  'tab.settings': 'Settings',
+
+  'home.signIn': 'opngw sign-in',
+  'home.codes': 'Codes',
+  'home.ready': 'Sign-in requests come here',
+  'home.noPush': 'No notifications · requests show when you open the app',
+  'home.waiting': 'A sign-in is waiting for you',
+  'home.review': 'Review',
+  'home.addFirst': 'Add a code',
+  'home.addFirstHint': 'Scan the QR code a service shows when you turn on two-step sign-in.',
+
+  'connection.push': 'Sign-in requests by notification',
+  'connection.pushHint':
+    'Off, requests still show on the start screen when you open the app or pull it down.',
+  'connection.check': 'Check for requests',
+  'connection.noRequests': 'No open sign-in requests',
+  'connection.account': 'Account',
+  'connection.console': 'Console',
+  'connection.gone': 'This account is no longer connected',
+
+  'codes.noMatch': 'No code matches your search.',
+  'codes.copiedShort': 'Copied',
+  'codes.next': 'Next',
   'codes.search': 'Search accounts',
   'codes.empty': 'No accounts yet',
   'codes.emptyHint':
     'Turn on two-step sign-in at a service (GitHub, Google, AWS, …) and scan the QR code it shows.',
-  'codes.copied': 'Code copied',
   'codes.copyHint': 'Copies the code. Touch and hold for the account.',
 
   'add.title': 'Add account',
@@ -71,6 +94,7 @@ const en = {
   'settings.title': 'Settings',
   'settings.security': 'Security',
   'settings.version': 'Version',
+  'settings.codes': 'Codes on this device',
   'settings.storage':
     'Keys and sessions are kept in the Keychain of this device only and are readable only while it is unlocked.',
 

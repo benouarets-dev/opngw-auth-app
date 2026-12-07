@@ -1,42 +1,47 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Platform, PlatformColor, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useCode } from '@/lib/codes';
 import { t } from '@/lib/i18n';
 import { groupCode } from '@/lib/otp';
 import { title, type Account } from '@/lib/vault';
 
-import { toast } from './toast';
+import { card, codeFace, danger, faint, ink, monogram, muted, positive, tint, well } from './look';
 
-const color = (ios: string, android: string) =>
-  Platform.OS === 'ios' ? PlatformColor(ios) : PlatformColor(android);
-
-const label = color('labelColor', '?android:attr/textColorPrimary');
-const secondary = color('secondaryLabelColor', '?android:attr/textColorSecondary');
-const tint = color('systemBlue', '@android:color/holo_blue_dark');
-const red = color('systemRed', '@android:color/holo_red_dark');
-const card = color('secondarySystemGroupedBackground', '?android:attr/colorBackgroundFloating');
-const track = color('tertiarySystemFill', '@android:color/darker_gray');
-
-/** Codes about to change are drawn red: too late to type comfortably. */
+/** Codes about to change turn red: too late to type comfortably. */
 const SOON = 5;
+/** The time bar has at most this many segments, like the bars of a hardware token. */
+const SEGMENTS = 30;
 
 /**
- * One account: service, name, the current code and how long it stays valid. A tap copies the
- * code; a long press opens the account.
+ * One account as a token: the service's monogram and name, the code large in the token face, the
+ * next code shortly before it changes, and the time left as a bar of segments that go out one by
+ * one. A tap copies the code (said in place, not in a toast); a long press opens the account.
  */
 export function CodeRow({ account }: { account: Account }) {
   const current = useCode(account);
+  const [copied, setCopied] = useState(false);
   const soon = current !== null && current.remaining <= SOON;
+  const mark = monogram(title(account));
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
   async function copy() {
     if (!current) return;
     await Clipboard.setStringAsync(current.code);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    toast(t('codes.copied'));
+    setCopied(true);
   }
+
+  const segments = current ? Math.min(current.period, SEGMENTS) : SEGMENTS;
+  const lit = current ? Math.ceil((current.remaining / current.period) * segments) : 0;
 
   return (
     <Pressable
@@ -45,35 +50,52 @@ export function CodeRow({ account }: { account: Account }) {
       accessibilityRole="button"
       accessibilityLabel={`${title(account)}, ${current ? current.code.split('').join(' ') : ''}`}
       accessibilityHint={t('codes.copyHint')}
-      style={({ pressed }) => [styles.card, { opacity: pressed ? 0.6 : 1 }]}>
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
       <View style={styles.head}>
-        <Text style={styles.issuer} numberOfLines={1}>
-          {title(account)}
-        </Text>
-        {current ? (
-          <Text style={[styles.remaining, { color: soon ? red : secondary }]}>
+        <View style={[styles.mark, { backgroundColor: mark.color }]}>
+          <Text style={styles.markText}>{mark.initials}</Text>
+        </View>
+        <View style={styles.names}>
+          <Text style={styles.issuer} numberOfLines={1}>
+            {title(account)}
+          </Text>
+          {account.issuer && account.label ? (
+            <Text style={styles.label} numberOfLines={1}>
+              {account.label}
+            </Text>
+          ) : null}
+        </View>
+        {copied ? (
+          <Text style={[styles.status, { color: positive }]}>{t('codes.copiedShort')}</Text>
+        ) : current ? (
+          <Text style={[styles.status, { color: soon ? danger : muted }]}>
             {current.remaining}s
           </Text>
         ) : null}
       </View>
-      {account.issuer && account.label ? (
-        <Text style={styles.label} numberOfLines={1}>
-          {account.label}
+
+      <View style={styles.display}>
+        <Text
+          style={[styles.code, { color: soon ? danger : ink }]}
+          adjustsFontSizeToFit
+          numberOfLines={1}>
+          {current ? groupCode(current.code) : '··· ···'}
         </Text>
-      ) : null}
-      <Text style={[styles.code, { color: soon ? red : tint }]}>
-        {current ? groupCode(current.code) : '··· ···'}
-      </Text>
-      <View style={styles.track}>
-        <View
-          style={[
-            styles.bar,
-            {
-              backgroundColor: soon ? red : tint,
-              width: `${current ? (current.remaining / current.period) * 100 : 0}%`,
-            },
-          ]}
-        />
+        {current?.next ? (
+          <View style={styles.nextBox}>
+            <Text style={styles.nextLabel}>{t('codes.next')}</Text>
+            <Text style={styles.next}>{groupCode(current.next)}</Text>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.bar} accessible={false}>
+        {Array.from({ length: segments }, (_, i) => (
+          <View
+            key={i}
+            style={[styles.segment, { backgroundColor: i < lit ? (soon ? danger : tint) : well }]}
+          />
+        ))}
       </View>
     </Pressable>
   );
@@ -82,24 +104,51 @@ export function CodeRow({ account }: { account: Account }) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: card,
-    borderRadius: 16,
+    borderRadius: 20,
     borderCurve: 'continuous',
     paddingHorizontal: 16,
     paddingTop: 14,
-    paddingBottom: 12,
-    gap: 2,
+    paddingBottom: 16,
   },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  issuer: { flex: 1, fontSize: 17, fontWeight: '600', color: label },
-  remaining: { fontSize: 13, fontVariant: ['tabular-nums'] },
-  label: { fontSize: 14, color: secondary },
+  pressed: { transform: [{ scale: 0.985 }], opacity: 0.85 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  mark: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  markText: { color: 'white', fontSize: 15, fontWeight: '700', letterSpacing: 0.5 },
+  names: { flex: 1 },
+  issuer: { fontSize: 16, fontWeight: '600', color: ink },
+  label: { fontSize: 13, color: muted, marginTop: 1 },
+  status: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  display: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    marginTop: 12,
+    gap: 12,
+  },
   code: {
-    fontSize: 34,
-    fontWeight: '600',
-    letterSpacing: 2,
+    flexShrink: 1,
+    fontFamily: codeFace,
+    fontSize: 38,
+    fontWeight: '700',
+    letterSpacing: 3,
     fontVariant: ['tabular-nums'],
-    marginTop: 4,
   },
-  track: { height: 3, borderRadius: 2, backgroundColor: track, overflow: 'hidden', marginTop: 8 },
-  bar: { height: 3, borderRadius: 2 },
+  nextBox: { alignItems: 'flex-end', paddingBottom: 5 },
+  nextLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    color: faint,
+  },
+  next: { fontFamily: codeFace, fontSize: 15, fontWeight: '600', color: muted },
+  bar: { flexDirection: 'row', gap: 2, marginTop: 14, height: 5 },
+  segment: { flex: 1, borderRadius: 1.5 },
 });
