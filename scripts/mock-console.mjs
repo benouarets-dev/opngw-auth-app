@@ -10,7 +10,7 @@
 // terminal: curl -X POST localhost:8795/mock/challenge (or /mock/code), from this machine only.
 // No push: open the app (or pull the codes list) and it asks for open requests.
 
-import { randomBytes, randomInt } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
@@ -45,7 +45,7 @@ function newChallenge() {
   const others = new Set([number]);
   while (others.size < 3) others.add(randomInt(10, 100));
   const challenge = {
-    id: id(),
+    id: randomUUID(),
     status: 'pending',
     surface: 'console',
     account: EMAIL,
@@ -99,18 +99,25 @@ createServer(async (req, res) => {
   }
   if (req.method === 'POST' && path === '/api/v1/app/connect') {
     const { code, device_name, client } = await json(req);
-    if (codes.has(code) && client !== 'authenticator') {
-      return send(res, 409, { error: 'wrong_client', message: 'This code is for another app.' });
-    }
+    if (!client) return send(res, 400, { error: 'invalid_request', message: 'client is missing' });
     const expires = codes.get(code);
-    codes.delete(code);
     if (!expires || expires < Date.now()) {
-      return send(res, 400, { error: 'invalid_code', message: 'The code is unknown or expired.' });
+      codes.delete(code);
+      return send(res, 400, { error: 'invalid_grant', message: 'The code is unknown or expired.' });
     }
+    // A code for the other app is refused without using it up.
+    if (client !== 'authenticator') {
+      return send(res, 409, { error: 'client_mismatch', message: 'This code is for another app.' });
+    }
+    codes.delete(code);
     const token = `mock_${id()}`;
     sessions.add(token);
     console.log(`Connected: ${device_name}`);
-    return send(res, 200, { token });
+    return send(res, 200, {
+      token,
+      id: randomUUID(),
+      expires_at: new Date(Date.now() + 90 * 86_400_000).toISOString(),
+    });
   }
 
   // Control without a terminal (only from this machine): a new code or sign-in request.
@@ -136,7 +143,7 @@ createServer(async (req, res) => {
   if (path === '/api/v1/app/mfa/challenges') {
     return send(res, 200, { challenges: [...challenges.values()].reverse().map(view) });
   }
-  const match = /^\/api\/v1\/app\/mfa\/challenges\/([A-Za-z0-9_-]+)(\/approve|\/deny)?$/.exec(path);
+  const match = /^\/api\/v1\/app\/mfa\/challenges\/([0-9a-f-]{36})(\/approve|\/deny)?$/.exec(path);
   const challenge = match && challenges.get(match[1]);
   if (!challenge) return send(res, 404, { error: 'not_found', message: 'Not found' });
   const current = view(challenge);

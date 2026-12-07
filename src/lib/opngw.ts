@@ -250,7 +250,10 @@ export async function connectWithCode(origin: string, code: string): Promise<Con
   });
   if (response.status === 409) return { ok: false, reason: 'failed', message: t('link.otherApp') };
   if (!response.ok) {
-    return { ok: false, reason: 'failed', message: (await toError(response)).message };
+    const error = await toError(response);
+    // Unknown, used or expired codes are all `invalid_grant`.
+    const message = error.code === 'invalid_grant' ? t('link.expired') : error.message;
+    return { ok: false, reason: 'failed', message };
   }
   const { token } = (await response.json()) as { token: string };
   const session = { origin, token, api: config.api };

@@ -43,7 +43,9 @@ loads the configuration from the link's origin and trades the code for an app se
 
 ```http
 POST <api>/app/connect { "code": "…", "device_name": "…", "client": "app" | "authenticator" }
-→ { "token": "opngw_app_…" }   (like /app/token; 409 when the code was made for the other app)
+→ { "token": "opngw_app_…", "id": "…", "expires_at": "…" }   (like /app/token)
+400 invalid_grant: unknown, used or expired code · 409 client_mismatch: the code is for the
+other app (not used up) · 400 without client
 ```
 
 | App | Link | AASA |
@@ -116,6 +118,8 @@ interface Challenge {
 
 Rules for the control plane:
 
+- Challenge ids are UUIDs. An Authenticator session reaches only `/api/v1/app/*` and
+  `GET /api/v1/me` (else 403 `app_scope`).
 - A challenge belongs to one user. Another user's id answers `404`.
 - `approve` with a wrong number sets `denied` and answers `{ "status": "denied" }` with `200`,
   not an error. After expiry it answers `{ "status": "expired" }`.
