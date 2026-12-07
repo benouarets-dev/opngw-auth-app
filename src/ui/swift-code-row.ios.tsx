@@ -24,8 +24,10 @@ import {
   gaugeStyle,
   lineLimit,
   monospacedDigit,
+  scaleEffect,
   shapes,
   tint,
+  truncationMode,
 } from '@expo/ui/swift-ui/modifiers';
 
 import { SwiftUIRoot, system } from './kit/internal/apple';
@@ -33,6 +35,8 @@ import type { NativeCodeRowProps } from './swift-code-row.types';
 import type { RowAction } from './types';
 
 const RING = { normal: system.blue, soon: system.orange, last: system.red };
+/** The icon's size in the row: the ring around the initials, as large as the other rows' icons. */
+const ICON = 36;
 
 /**
  * A code as a SwiftUI list row: the service's initials in a circle with the system's circular
@@ -64,22 +68,25 @@ export function NativeCodeRow({
         a11yLabel(accessibilityLabel),
         ...(accessibilityHint ? [a11yHint(accessibilityHint)] : []),
       ]}>
-      <ZStack modifiers={[frame({ width: 46, height: 46 })]}>
+      <ZStack modifiers={[frame({ width: ICON, height: ICON })]}>
         <Gauge
           value={left}
           modifiers={[
             gaugeStyle('circularCapacity'),
             tint(ringColor),
-            frame({ width: 46, height: 46 }),
+            // The system draws this gauge at a fixed size (about 54 pt); scaled down to the
+            // list's icon size, like the symbols and tiles of the other rows.
+            scaleEffect(ICON / 54),
+            frame({ width: ICON, height: ICON }),
             animation(Animation.linear({ duration: 1 }), left),
           ]}>
           <Text> </Text>
         </Gauge>
         <Text
           modifiers={[
-            font({ size: 14, weight: 'semibold', design: 'rounded' }),
+            font({ size: 11, weight: 'semibold', design: 'rounded' }),
             foregroundStyle(system.white),
-            frame({ width: 34, height: 34 }),
+            frame({ width: ICON - 10, height: ICON - 10 }),
             background(color, shapes.circle()),
           ]}>
           {initials}
@@ -87,7 +94,13 @@ export function NativeCodeRow({
       </ZStack>
       <VStack alignment="leading" spacing={2}>
         <Text
-          modifiers={[font({ textStyle: 'body' }), lineLimit(1), foregroundStyle(system.label)]}>
+          modifiers={[
+            font({ textStyle: 'body' }),
+            lineLimit(1),
+            // Addresses keep their domain: shortened in the middle, not at the end.
+            truncationMode('middle'),
+            foregroundStyle(system.label),
+          ]}>
           {title}
         </Text>
         {subtitle ? (
