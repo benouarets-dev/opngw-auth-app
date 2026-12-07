@@ -1,34 +1,22 @@
 import Constants from 'expo-constants';
 import { Stack, router } from 'expo-router';
-import { Alert } from 'react-native';
 
 import { t } from '@/lib/i18n';
 import { canConfirmWithBiometrics, setLockEnabled, useLockEnabled } from '@/lib/lock';
-import { connectionTitle, setPush, useConnections, type Connection } from '@/lib/opngw';
+import { connectionTitle, useConnections } from '@/lib/opngw';
 import { useAccounts } from '@/lib/vault';
 import { Row, Screen, Section, ToggleRow } from '@/ui/native';
 import { showInfo } from '@/ui/tip';
-import { toast } from '@/ui/toast';
 
 /**
- * The settings tab: the app lock, notifications per opngw account, the connected accounts, and
- * where the keys are kept.
+ * The settings tab: the app lock, the connected opngw accounts (notifications are set on each
+ * account's screen), and where the keys are kept.
  */
 export default function Settings() {
   const lock = useLockEnabled();
   const connections = useConnections();
   const accounts = useAccounts();
   const biometrics = canConfirmWithBiometrics();
-
-  async function togglePush(connection: Connection, on: boolean) {
-    try {
-      const result = await setPush(connection, on);
-      if (result === 'denied') Alert.alert(t('push.denied'));
-      if (result === 'unavailable') toast(t('push.unavailable'), 'info');
-    } catch {
-      toast(t('push.unavailable'), 'info');
-    }
-  }
 
   return (
     <>
@@ -50,33 +38,20 @@ export default function Settings() {
           />
         </Section>
 
-        {connections.map((connection, index) => {
-          const host = connection.origin.replace(/^https?:\/\//, '');
-          // Each account with its own switch: details and notifications together.
-          return (
-            <Section key={connection.origin} title={index === 0 ? t('opngw.title') : undefined}>
-              <Row
-                title={connectionTitle(connection)}
-                subtitle={host}
-                icon={{ sf: 'checkmark.shield.fill', md: 'verified_user', color: '#0C0E12' }}
-                tile
-                chevron
-                onPress={() =>
-                  router.push({ pathname: '/connection', params: { origin: connection.origin } })
-                }
-              />
-              {connection.pending ? null : (
-                <ToggleRow
-                  icon={{ sf: 'bell.badge', md: 'notifications' }}
-                  title={t('settings.notifications')}
-                  value={connection.push}
-                  onChange={(on) => void togglePush(connection, on)}
-                />
-              )}
-            </Section>
-          );
-        })}
-        <Section title={connections.length === 0 ? t('opngw.title') : undefined}>
+        <Section title={t('opngw.title')}>
+          {connections.map((connection) => (
+            <Row
+              key={connection.origin}
+              title={connectionTitle(connection)}
+              subtitle={connection.origin.replace(/^https?:\/\//, '')}
+              icon={{ sf: 'checkmark.shield.fill', md: 'verified_user', color: '#0C0E12' }}
+              tile
+              chevron
+              onPress={() =>
+                router.push({ pathname: '/connection', params: { origin: connection.origin } })
+              }
+            />
+          ))}
           <Row
             title={t('opngw.connect')}
             icon={{ sf: 'plus.circle', md: 'add_circle' }}

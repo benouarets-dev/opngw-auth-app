@@ -15,7 +15,7 @@ const en = {
   'info.connect':
     'In your console, go to Settings › Sign-in & security › Mobile apps and tap Connect Authenticator. Scan the code here or with the Camera app.\n\nWould rather sign in? Use the browser under Advanced.',
   'info.settings':
-    'Face ID locks the app whenever you leave it.\n\nNotifications bring sign-in requests right away. Turned off, you see them when you open the app.\n\nopngw sign-in lets you approve sign-ins to your console from this iPhone.\n\nYour keys stay on this iPhone. They’re not in iCloud or any backup.',
+    'Face ID locks the app whenever you leave it.\n\nNotifications for sign-in requests are set on each account’s page.\n\nopngw sign-in lets you approve sign-ins to your console from this iPhone.\n\nYour keys stay on this iPhone. They’re not in iCloud or any backup.',
   'home.opngw': 'opngw',
   'home.statusOk': 'All clear',
   'home.statusOkPush': 'No sign-ins waiting. New ones arrive as notifications.',
@@ -147,7 +147,6 @@ const en = {
 
   'settings.title': 'Settings',
   'settings.security': 'Security',
-  'settings.notifications': 'Notifications',
   'settings.version': 'Version',
   'settings.codes': 'Codes on this device',
 
