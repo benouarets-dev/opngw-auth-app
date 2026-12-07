@@ -18,6 +18,11 @@ export function Field({ label, initial, onChange, secure, autoFocus, multiline }
   );
 }
 
-export function PickerRow<T extends string>({ label, value, options, onChange }: PickerRowProps<T>) {
+export function PickerRow<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: PickerRowProps<T>) {
   return <SelectRow label={label} value={value} options={options} onChange={onChange} />;
 }

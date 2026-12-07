@@ -111,11 +111,7 @@ export function Gauges({ items }: GaugesProps) {
         <VStack
           key={item.label}
           spacing={8}
-          modifiers={[
-            frame({ maxWidth: Infinity }),
-            padding({ all: 12 }),
-            tileFill,
-          ]}>
+          modifiers={[frame({ maxWidth: Infinity }), padding({ all: 12 }), tileFill]}>
           <Gauge
             value={Math.max(0, Math.min(1, item.value))}
             currentValueLabel={

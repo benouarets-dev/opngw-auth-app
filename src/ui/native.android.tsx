@@ -47,23 +47,23 @@ export function Screen({ children, onRefresh }: ScreenProps) {
     <Host style={{ flex: 1 }}>
       {/* Kit components inside render into this Compose tree instead of opening their own Host. */}
       <NativeTreeProvider tree="compose">
-      {onRefresh ? (
-        <PullToRefreshBox
-          isRefreshing={refreshing}
-          contentAlignment="topCenter"
-          onRefresh={async () => {
-            setRefreshing(true);
-            try {
-              await onRefresh();
-            } finally {
-              setRefreshing(false);
-            }
-          }}>
-          {list}
-        </PullToRefreshBox>
-      ) : (
-        list
-      )}
+        {onRefresh ? (
+          <PullToRefreshBox
+            isRefreshing={refreshing}
+            contentAlignment="topCenter"
+            onRefresh={async () => {
+              setRefreshing(true);
+              try {
+                await onRefresh();
+              } finally {
+                setRefreshing(false);
+              }
+            }}>
+            {list}
+          </PullToRefreshBox>
+        ) : (
+          list
+        )}
       </NativeTreeProvider>
     </Host>
   );

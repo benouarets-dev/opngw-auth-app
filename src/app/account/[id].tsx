@@ -10,14 +10,17 @@ import { groupCode } from '@/lib/otp';
 import {
   deleteAccount,
   moveAccount,
+  markUsed,
   setAlias,
+  setPinned,
   subtitle,
   title,
   useAccount,
   useAccounts,
 } from '@/lib/vault';
-import { Avatar, Button, Gauge } from '@/ui/kit';
+import { Button, Gauge } from '@/ui/kit';
 import { codeFace, danger, faint, ink, muted } from '@/ui/look';
+import { Monogram } from '@/ui/monogram';
 import { Empty } from '@/ui/native';
 import { toast } from '@/ui/toast';
 
@@ -47,6 +50,7 @@ export default function AccountDetail() {
     await Clipboard.setStringAsync(current.code);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     toast(t('codes.copied'));
+    void markUsed(account!.id);
   }
 
   function editAlias() {
@@ -81,6 +85,11 @@ export default function AccountDetail() {
       <Stack.Screen options={{ title: '' }} />
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Menu icon="ellipsis.circle" title={t('account.options')}>
+          <Stack.Toolbar.MenuAction
+            icon={account.pinned ? 'star.slash' : 'star'}
+            onPress={() => void setPinned(account.id, !account.pinned)}>
+            {account.pinned ? t('account.unpin') : t('account.pin')}
+          </Stack.Toolbar.MenuAction>
           <Stack.Toolbar.MenuAction icon="pencil" onPress={editAlias}>
             {account.alias ? t('alias.change') : t('alias.set')}
           </Stack.Toolbar.MenuAction>
@@ -105,7 +114,7 @@ export default function AccountDetail() {
       </Stack.Toolbar>
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
         <View style={styles.who}>
-          <Avatar name={title(account)} size={72} />
+          <Monogram name={title(account)} size={72} />
           <Text style={styles.name}>{title(account)}</Text>
           {subtitle(account) ? <Text style={styles.label}>{subtitle(account)}</Text> : null}
         </View>
@@ -117,6 +126,11 @@ export default function AccountDetail() {
               style={[styles.code, { color: soon ? danger : ink }]}
               adjustsFontSizeToFit
               numberOfLines={1}
+              accessibilityLabel={
+                current
+                  ? t('codes.spoken', current.code.split('').join(' '), String(current.remaining))
+                  : undefined
+              }
               selectable>
               {current ? groupCode(current.code) : '··· ···'}
             </Text>

@@ -64,7 +64,10 @@ export default function RootLayout() {
             name="challenge"
             options={{
               title: t('challenge.title'),
-              presentation: 'fullScreenModal',
+              presentation: 'formSheet',
+              sheetGrabberVisible: true,
+              sheetAllowedDetents: [1],
+              // Answered with a choice, not by swiping it away.
               gestureEnabled: false,
             }}
           />

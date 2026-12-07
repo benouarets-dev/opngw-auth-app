@@ -16,7 +16,7 @@ import { formatDateTime } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { canConfirmWithBiometrics, confirmWithBiometrics } from '@/lib/lock';
 
-import { DetailList } from './kit';
+import { Button, DetailList, Gauge } from './kit';
 import { Empty } from './native';
 
 const color = (ios: string, android: string) =>
@@ -25,8 +25,6 @@ const label = color('labelColor', '?android:attr/textColorPrimary');
 const secondary = color('secondaryLabelColor', '?android:attr/textColorSecondary');
 const fill = color('secondarySystemGroupedBackground', '?android:attr/colorBackgroundFloating');
 const red = color('systemRed', '@android:color/holo_red_dark');
-const track = color('tertiarySystemFill', '@android:color/darker_gray');
-const tint = color('systemBlue', '@android:color/holo_blue_dark');
 
 /** From here on the countdown turns red. */
 const HURRY = 20;
@@ -172,19 +170,22 @@ export function ChallengeView({ origin, load, approve, deny, done }: ChallengeVi
 
   const { challenge } = state;
   const where = [challenge.client.browser, challenge.client.os].filter(Boolean).join(' · ');
+  const hurry = expired || (left ?? 99) <= HURRY;
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
-      <Text style={styles.heading}>{t('challenge.heading')}</Text>
-      <Text style={styles.sub}>
-        {t('challenge.sub', challenge.account, origin.replace(/^https?:\/\//, ''))}
-      </Text>
-      <View style={styles.details}>
+      <View style={styles.origin}>
+        <Text style={styles.heading} accessibilityRole="header">
+          {t('challenge.heading')}
+        </Text>
+        <Text style={styles.sub}>
+          {t('challenge.sub', challenge.account, origin.replace(/^https?:\/\//, ''))}
+        </Text>
         <DetailList
           items={[
-            ...(where ? [{ label: t('challenge.device'), value: where }] : []),
             ...(challenge.client.location
               ? [{ label: t('challenge.location'), value: challenge.client.location }]
               : []),
+            ...(where ? [{ label: t('challenge.device'), value: where }] : []),
             ...(challenge.client.ip
               ? [{ label: t('challenge.ip'), value: challenge.client.ip, mono: true }]
               : []),
@@ -192,89 +193,83 @@ export function ChallengeView({ origin, load, approve, deny, done }: ChallengeVi
           ]}
         />
       </View>
-      <View style={styles.countdown} accessibilityLiveRegion="polite">
-        <Text
-          style={[
-            styles.countdownText,
-            { color: expired || (left ?? 99) <= HURRY ? red : secondary },
-          ]}>
-          {expired ? t('challenge.expiredNow') : t('challenge.expiresIn', clock(left ?? 0))}
+
+      <View style={styles.choice}>
+        <Gauge
+          value={Math.min(1, (left ?? total) / total)}
+          valueLabel={clock(left ?? 0)}
+          tone={hurry ? 'danger' : 'info'}
+          size={64}
+          accessibilityLabel={
+            expired ? t('challenge.expiredNow') : t('challenge.expiresIn', clock(left ?? 0))
+          }
+        />
+        <Text style={[styles.question, expired && { color: red }]}>
+          {expired ? t('challenge.expiredHint') : t('challenge.question')}
         </Text>
-        <View style={styles.track}>
-          <View
-            style={[
-              styles.bar,
-              {
-                width: `${Math.min(100, ((left ?? total) / total) * 100)}%`,
-                backgroundColor: (left ?? 99) <= HURRY ? red : tint,
-              },
-            ]}
-          />
+        <View style={styles.numbers}>
+          {challenge.numbers.map((number) => (
+            <Pressable
+              key={number}
+              disabled={busy || expired}
+              onPress={() => void choose(number)}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: busy || expired }}
+              accessibilityLabel={t('challenge.choose', String(number))}
+              style={({ pressed }) => [
+                styles.number,
+                { opacity: expired ? 0.3 : pressed || busy ? 0.5 : 1 },
+              ]}>
+              <Text style={styles.numberText}>{number}</Text>
+            </Pressable>
+          ))}
         </View>
       </View>
-      <Text style={styles.question}>
-        {expired ? t('challenge.expiredHint') : t('challenge.question')}
-      </Text>
-      <View style={styles.numbers}>
-        {challenge.numbers.map((number) => (
-          <Pressable
-            key={number}
-            disabled={busy || expired}
-            onPress={() => void choose(number)}
-            accessibilityRole="button"
-            accessibilityLabel={t('challenge.choose', String(number))}
-            style={({ pressed }) => [
-              styles.number,
-              { opacity: expired ? 0.3 : pressed || busy ? 0.5 : 1 },
-            ]}>
-            <Text style={styles.numberText}>{number}</Text>
-          </Pressable>
-        ))}
+
+      <View style={styles.actions}>
+        {expired ? (
+          <Button label={t('common.close')} variant="tonal" onPress={done} fullWidth />
+        ) : (
+          <>
+            <Button
+              label={t('challenge.deny')}
+              variant="destructive"
+              onPress={() => void refuse(false)}
+              disabled={busy}
+              fullWidth
+            />
+            <Button
+              label={t('challenge.notMe')}
+              variant="text"
+              onPress={confirmReport}
+              disabled={busy}
+              fullWidth
+            />
+          </>
+        )}
       </View>
-      {expired ? (
-        <Pressable onPress={done} style={styles.link}>
-          <Text style={[styles.linkText, { color: tint }]}>{t('common.close')}</Text>
-        </Pressable>
-      ) : (
-        <>
-          <Pressable disabled={busy} onPress={() => void refuse(false)} style={styles.link}>
-            <Text style={[styles.linkText, { color: red }]}>{t('challenge.deny')}</Text>
-          </Pressable>
-          <Pressable disabled={busy} onPress={confirmReport} style={styles.link}>
-            <Text style={[styles.linkText, { color: secondary }]}>{t('challenge.notMe')}</Text>
-          </Pressable>
-        </>
-      )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  page: { padding: 20, gap: 12, alignItems: 'stretch' },
-  heading: { fontSize: 28, fontWeight: '700', color: label, textAlign: 'center', marginTop: 12 },
-  sub: { fontSize: 16, color: secondary, textAlign: 'center' },
-  details: { minHeight: 120 },
-  countdown: { gap: 6, marginTop: 4 },
-  countdownText: {
-    fontSize: 15,
-    fontWeight: '600',
-    textAlign: 'center',
-    fontVariant: ['tabular-nums'],
-  },
-  track: { height: 4, borderRadius: 2, backgroundColor: track, overflow: 'hidden' },
-  bar: { height: 4, borderRadius: 2 },
-  question: { fontSize: 17, fontWeight: '600', color: label, textAlign: 'center', marginTop: 8 },
-  numbers: { flexDirection: 'row', justifyContent: 'center', gap: 14, marginVertical: 8 },
+  page: { padding: 20, gap: 28, flexGrow: 1 },
+  origin: { gap: 8 },
+  heading: { fontSize: 26, fontWeight: '700', color: label, textAlign: 'center', marginTop: 8 },
+  sub: { fontSize: 16, color: secondary, textAlign: 'center', marginBottom: 4 },
+  choice: { alignItems: 'center', gap: 14 },
+  question: { fontSize: 17, fontWeight: '600', color: label, textAlign: 'center' },
+  numbers: { flexDirection: 'row', justifyContent: 'center', gap: 14 },
   number: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
+    width: 92,
+    height: 92,
+    borderRadius: 22,
+    borderCurve: 'continuous',
     backgroundColor: fill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  numberText: { fontSize: 34, fontWeight: '600', color: label, fontVariant: ['tabular-nums'] },
-  link: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 20 },
-  linkText: { fontSize: 17, fontWeight: '500' },
+  numberText: { fontSize: 38, fontWeight: '700', color: label, fontVariant: ['tabular-nums'] },
+  actions: { gap: 6, marginTop: 'auto' },
 });

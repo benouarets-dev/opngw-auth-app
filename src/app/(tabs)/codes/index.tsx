@@ -1,55 +1,59 @@
-import * as Haptics from 'expo-haptics';
 import { Stack, router } from 'expo-router';
-import { useState } from 'react';
-import { Alert } from 'react-native';
+import { Fragment, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { copyCode } from '@/lib/codes';
 import { t } from '@/lib/i18n';
-import { deleteAccount, title, useAccounts, type Account } from '@/lib/vault';
+import { setSortOrder, sorted, useAccounts, useSortOrder, type Account } from '@/lib/vault';
 import { CodeListRow } from '@/ui/code-list-row';
-import { Empty, Row, Screen, Section } from '@/ui/native';
-import { toast } from '@/ui/toast';
+import { group, muted, separator } from '@/ui/look';
+import { Empty } from '@/ui/native';
 
 /**
- * The codes tab: every service with two-step sign-in codes, one row each with its current code and
- * the seconds it stays valid. A tap opens the account; a swipe or a long press copies the code.
+ * The codes tab: every service with two-step sign-in codes, pinned ones first, each with its
+ * current code and a ring for the time left. A tap copies a code; its info button opens it.
  */
 export default function Codes() {
-  const accounts = useAccounts();
+  const all = useAccounts();
+  const order = useSortOrder();
   const [filter, setFilter] = useState('');
   const needle = filter.trim().toLowerCase();
-  const shown = needle
-    ? accounts.filter((a) =>
-        `${a.alias ?? ''} ${a.issuer} ${a.label}`.toLowerCase().includes(needle)
-      )
-    : accounts;
-
-  async function copy(account: Account) {
-    if (!(await copyCode(account))) return;
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    toast(t('codes.copied'));
-  }
-
-  function confirmDelete(account: Account) {
-    Alert.alert(t('account.deleteConfirm', title(account)), t('account.deleteHint'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('account.delete'),
-        style: 'destructive',
-        onPress: () => void deleteAccount(account.id),
-      },
-    ]);
-  }
+  const list = sorted(
+    needle
+      ? all.filter((a) => `${a.alias ?? ''} ${a.issuer} ${a.label}`.toLowerCase().includes(needle))
+      : all,
+    order
+  );
+  const pinned = list.filter((a) => a.pinned);
+  const others = list.filter((a) => !a.pinned);
 
   const toolbar = (
     <>
-      {accounts.length > 4 ? (
+      {all.length > 4 ? (
         <Stack.SearchBar
           placeholder={t('codes.search')}
           onChangeText={(e) => setFilter(e.nativeEvent.text)}
         />
       ) : null}
       <Stack.Toolbar placement="right">
+        {all.length > 1 ? (
+          <Stack.Toolbar.Menu icon="arrow.up.arrow.down" title={t('codes.sortBy')}>
+            <Stack.Toolbar.MenuAction
+              isOn={order === 'manual'}
+              onPress={() => void setSortOrder('manual')}>
+              {t('codes.sortManual')}
+            </Stack.Toolbar.MenuAction>
+            <Stack.Toolbar.MenuAction
+              isOn={order === 'name'}
+              onPress={() => void setSortOrder('name')}>
+              {t('codes.sortName')}
+            </Stack.Toolbar.MenuAction>
+            <Stack.Toolbar.MenuAction
+              isOn={order === 'recent'}
+              onPress={() => void setSortOrder('recent')}>
+              {t('codes.sortRecent')}
+            </Stack.Toolbar.MenuAction>
+          </Stack.Toolbar.Menu>
+        ) : null}
         <Stack.Toolbar.Menu icon="plus" title={t('add.title')}>
           <Stack.Toolbar.MenuAction icon="qrcode.viewfinder" onPress={() => router.push('/scan')}>
             {t('add.scan')}
@@ -62,15 +66,15 @@ export default function Codes() {
     </>
   );
 
-  if (accounts.length === 0) {
+  if (all.length === 0) {
     return (
       <>
         {toolbar}
         <Empty
           title={t('codes.empty')}
           description={t('codes.emptyHint')}
-          icon={{ sf: 'key.viewfinder', md: 'qr_code_scanner' }}
-          action={{ label: t('add.scan'), onPress: () => router.push('/scan') }}
+          icon={{ sf: 'qrcode.viewfinder', md: 'qr_code_scanner' }}
+          action={{ label: t('codes.addCode'), onPress: () => router.push('/scan') }}
         />
       </>
     );
@@ -79,29 +83,54 @@ export default function Codes() {
   return (
     <>
       {toolbar}
-      <Screen>
-        <Section>
-          {shown.map((account) => (
-            <CodeListRow
-              key={account.id}
-              account={account}
-              actions={[
-                {
-                  label: t('codes.copy'),
-                  icon: { sf: 'doc.on.doc', md: 'content_copy' },
-                  onPress: () => void copy(account),
-                },
-                {
-                  label: t('account.delete'),
-                  destructive: true,
-                  onPress: () => confirmDelete(account),
-                },
-              ]}
-            />
-          ))}
-          {shown.length === 0 ? <Row title={t('codes.noMatch')} /> : null}
-        </Section>
-      </Screen>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
+        {list.length === 0 ? <Text style={styles.none}>{t('codes.noMatch')}</Text> : null}
+        {pinned.length > 0 ? <Group title={t('codes.favorites')} accounts={pinned} /> : null}
+        {others.length > 0 ? (
+          <Group title={pinned.length > 0 ? t('codes.all') : undefined} accounts={others} />
+        ) : null}
+      </ScrollView>
     </>
   );
 }
+
+/** An inset grouped section, like the system's settings lists. */
+function Group({ title, accounts }: { title?: string; accounts: Account[] }) {
+  return (
+    <View style={styles.section}>
+      {title ? (
+        <Text style={styles.heading} accessibilityRole="header">
+          {title}
+        </Text>
+      ) : null}
+      <View style={styles.group}>
+        {accounts.map((account, index) => (
+          <Fragment key={account.id}>
+            {index > 0 ? <View style={styles.separator} /> : null}
+            <CodeListRow account={account} />
+          </Fragment>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32, gap: 24 },
+  section: { gap: 8 },
+  heading: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: muted,
+    textTransform: 'uppercase',
+    marginLeft: 16,
+  },
+  group: {
+    backgroundColor: group,
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
+  separator: { height: StyleSheet.hairlineWidth, backgroundColor: separator, marginLeft: 70 },
+  none: { fontSize: 15, color: muted, textAlign: 'center', marginTop: 24 },
+});

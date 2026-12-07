@@ -13,6 +13,10 @@ export interface Account extends OtpParams {
   id: string;
   /** The person's own name for it; the service's name and the account stay as they are. */
   alias?: string;
+  /** Pinned to the top of the list. */
+  pinned?: boolean;
+  /** ISO time its code was last copied, for sorting by use. */
+  used_at?: string;
   /** ISO time it was added. */
   added_at: string;
 }
@@ -117,12 +121,59 @@ export function subtitle(account: Account): string | undefined {
   return account.issuer ? account.label || undefined : undefined;
 }
 
-/** Sets (or, empty, removes) the account's alias. */
-export async function setAlias(id: string, alias: string): Promise<void> {
+async function update(id: string, change: (account: Account) => Account): Promise<void> {
   const account = accounts.find((a) => a.id === id);
   if (!account) return;
-  const next: Account = { ...account, alias: alias.trim() || undefined };
+  const next = change(account);
   await SecureStore.setItemAsync(item(id), JSON.stringify(next), options);
   accounts = accounts.map((a) => (a.id === id ? next : a));
   emit();
+}
+
+/** Sets (or, empty, removes) the account's alias. */
+export function setAlias(id: string, alias: string): Promise<void> {
+  return update(id, (a) => ({ ...a, alias: alias.trim() || undefined }));
+}
+
+/** Pins the account to the top of the list, or unpins it. */
+export function setPinned(id: string, pinned: boolean): Promise<void> {
+  return update(id, (a) => ({ ...a, pinned: pinned || undefined }));
+}
+
+/** Notes that the account's code was just used (copied). */
+export function markUsed(id: string): Promise<void> {
+  return update(id, (a) => ({ ...a, used_at: new Date().toISOString() }));
+}
+
+export type SortOrder = 'manual' | 'name' | 'recent';
+const SORT = 'auth.sort';
+let sort: SortOrder = 'manual';
+SecureStore.getItemAsync(SORT)
+  .then((value) => {
+    if (value === 'name' || value === 'recent') {
+      sort = value;
+      emit();
+    }
+  })
+  .catch(() => undefined);
+
+export function useSortOrder(): SortOrder {
+  return useSyncExternalStore(subscribe, () => sort);
+}
+
+export async function setSortOrder(order: SortOrder): Promise<void> {
+  sort = order;
+  emit();
+  await SecureStore.setItemAsync(SORT, order).catch(() => undefined);
+}
+
+/** The list in the chosen order: pinned ones first, then by hand, by name or by last use. */
+export function sorted(list: Account[], order: SortOrder): Account[] {
+  const rest = [...list];
+  if (order === 'name') {
+    rest.sort((a, b) => title(a).localeCompare(title(b), undefined, { sensitivity: 'base' }));
+  } else if (order === 'recent') {
+    rest.sort((a, b) => (b.used_at ?? '').localeCompare(a.used_at ?? ''));
+  }
+  return [...rest.filter((a) => a.pinned), ...rest.filter((a) => !a.pinned)];
 }

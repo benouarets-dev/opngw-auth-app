@@ -54,6 +54,8 @@ export interface CurrentCode {
   next: string | null;
   remaining: number;
   period: number;
+  /** Which time window the code belongs to; changes when the code does. */
+  counter: number;
 }
 
 /** The account's current code (and the next one shortly before it changes); null until made. */
@@ -85,6 +87,7 @@ export function useCode(params: OtpParams): CurrentCode | null {
     next: remaining <= NEXT_WINDOW ? made.next : null,
     remaining,
     period: params.period,
+    counter,
   };
 }
 

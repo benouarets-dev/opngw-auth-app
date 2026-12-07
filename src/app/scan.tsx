@@ -2,7 +2,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { Stack, router } from 'expo-router';
 import { useRef } from 'react';
-import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '@/lib/i18n';
 import { parseConnectLink } from '@/lib/link';
@@ -92,9 +92,20 @@ export default function Scan() {
           onBarcodeScanned={({ data }) => void scanned(data)}
         />
         <View pointerEvents="none" style={styles.overlay}>
-          <View style={styles.frame} />
+          <View style={styles.frame}>
+            <View style={[styles.corner, styles.topLeft]} />
+            <View style={[styles.corner, styles.topRight]} />
+            <View style={[styles.corner, styles.bottomLeft]} />
+            <View style={[styles.corner, styles.bottomRight]} />
+          </View>
           <Text style={styles.hint}>{t('scan.hint')}</Text>
         </View>
+        <Pressable
+          onPress={() => router.replace('/add')}
+          accessibilityRole="button"
+          style={styles.manual}>
+          <Text style={styles.manualText}>{t('scan.manual')}</Text>
+        </Pressable>
       </View>
     </>
   );
@@ -103,14 +114,34 @@ export default function Scan() {
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: 'black' },
   overlay: { position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center' },
-  frame: {
-    width: 240,
-    height: 240,
-    borderRadius: 28,
-    borderCurve: 'continuous',
-    borderWidth: 3,
-    borderColor: 'rgba(255,255,255,0.9)',
+  frame: { width: 250, height: 250 },
+  corner: { position: 'absolute', width: 44, height: 44, borderColor: 'white' },
+  topLeft: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 24 },
+  topRight: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 24 },
+  bottomLeft: {
+    bottom: 0,
+    left: 0,
+    borderBottomWidth: 4,
+    borderLeftWidth: 4,
+    borderBottomLeftRadius: 24,
   },
+  bottomRight: {
+    bottom: 0,
+    right: 0,
+    borderBottomWidth: 4,
+    borderRightWidth: 4,
+    borderBottomRightRadius: 24,
+  },
+  manual: {
+    position: 'absolute',
+    bottom: 56,
+    alignSelf: 'center',
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderRadius: 999,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+  },
+  manualText: { color: 'white', fontSize: 16, fontWeight: '600' },
   hint: {
     marginTop: 24,
     marginHorizontal: 32,
