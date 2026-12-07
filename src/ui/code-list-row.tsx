@@ -2,7 +2,9 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { Link, useTheme } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { useCode } from '@/lib/codes';
@@ -60,8 +62,8 @@ export function confirmDelete(account: Account, after?: () => void) {
 
 /**
  * One account in the codes list. A tap copies the code (said in the row). Touch and hold: a menu
- * with a preview of the account (copy, copy the next code, alias, favorite, remove), the preview
- * opens it with a zoom. Swipe right: favorite. Swipe left: alias and remove. In edit mode the row
+ * with a preview of the code (copy, copy the next code, alias, favorite, remove); a tap on the
+ * preview opens the account. Swipe right: favorite. Swipe left: alias and remove. In edit mode the row
  * shows arrows to move it instead.
  */
 export function CodeListRow({
@@ -180,53 +182,57 @@ export function CodeListRow({
       rightThreshold={60}
       overshootLeft={false}
       overshootRight={false}
-      renderLeftActions={() => (
-        <Pressable
-          onPress={togglePin}
-          accessibilityLabel={account.pinned ? t('account.unpin') : t('account.pin')}
-          style={[styles.action, { backgroundColor: '#FF9F0A' }]}>
-          <SymbolIcon
-            icon={
-              account.pinned
-                ? { sf: 'star.slash.fill', md: 'star' }
-                : { sf: 'star.fill', md: 'star' }
-            }
-            size={22}
-            color="white"
-          />
-        </Pressable>
+      renderLeftActions={(progress) => (
+        <Shown progress={progress}>
+          <Pressable
+            onPress={togglePin}
+            accessibilityLabel={account.pinned ? t('account.unpin') : t('account.pin')}
+            style={[styles.action, { backgroundColor: '#FF9F0A' }]}>
+            <SymbolIcon
+              icon={
+                account.pinned
+                  ? { sf: 'star.slash.fill', md: 'star' }
+                  : { sf: 'star.fill', md: 'star' }
+              }
+              size={22}
+              color="white"
+            />
+          </Pressable>
+        </Shown>
       )}
-      renderRightActions={() => (
-        <View style={styles.actions}>
-          <Pressable
-            onPress={() => {
-              swipe.current?.close();
-              editAlias(account);
-            }}
-            accessibilityLabel={t('alias.set')}
-            style={[styles.action, { backgroundColor: '#8E8E93' }]}>
-            <SymbolIcon icon={{ sf: 'pencil', md: 'edit' }} size={22} color="white" />
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              swipe.current?.close();
-              confirmDelete(account);
-            }}
-            accessibilityLabel={t('account.delete')}
-            style={[styles.action, { backgroundColor: '#FF3B30' }]}>
-            <SymbolIcon icon={{ sf: 'trash.fill', md: 'delete' }} size={22} color="white" />
-          </Pressable>
-        </View>
+      renderRightActions={(progress) => (
+        <Shown progress={progress}>
+          <View style={styles.actions}>
+            <Pressable
+              onPress={() => {
+                swipe.current?.close();
+                editAlias(account);
+              }}
+              accessibilityLabel={t('alias.set')}
+              style={[styles.action, { backgroundColor: '#8E8E93' }]}>
+              <SymbolIcon icon={{ sf: 'pencil', md: 'edit' }} size={22} color="white" />
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                swipe.current?.close();
+                confirmDelete(account);
+              }}
+              accessibilityLabel={t('account.delete')}
+              style={[styles.action, { backgroundColor: '#FF3B30' }]}>
+              <SymbolIcon icon={{ sf: 'trash.fill', md: 'delete' }} size={22} color="white" />
+            </Pressable>
+          </View>
+        </Shown>
       )}>
       <Link
         href={href}
         asChild
         onPress={(event) => {
-          // A tap copies; the account opens from the menu's preview or "Details".
+          // A tap copies; the account opens from the menu's preview.
           event.preventDefault();
           void copy(current?.code);
         }}>
-        <Link.Trigger withAppleZoom>
+        <Link.Trigger>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={[
@@ -243,7 +249,22 @@ export function CodeListRow({
             {content}
           </Pressable>
         </Link.Trigger>
-        <Link.Preview />
+        <Link.Preview style={{ width: 320, height: 200 }}>
+          <View style={[styles.preview, { backgroundColor: colors.card }]}>
+            <Monogram name={name} size={48} />
+            <Text style={styles.name} numberOfLines={1}>
+              {name}
+            </Text>
+            {below ? (
+              <Text style={styles.account} numberOfLines={1}>
+                {below}
+              </Text>
+            ) : null}
+            <Text style={[styles.code, styles.previewCode]}>
+              {current ? groupCode(current.code) : '··· ···'}
+            </Text>
+          </View>
+        </Link.Preview>
         <Link.Menu>
           <Link.MenuAction
             icon="doc.on.doc"
@@ -272,6 +293,15 @@ export function CodeListRow({
   );
 }
 
+/**
+ * Swipe actions that are only there while the row is swiped: hidden at rest, so a lifted row (the
+ * long-press menu) or a transparent moment never shows them underneath.
+ */
+function Shown({ progress, children }: { progress: SharedValue<number>; children: ReactNode }) {
+  const style = useAnimatedStyle(() => ({ opacity: progress.value > 0.01 ? 1 : 0 }));
+  return <Animated.View style={[{ flexDirection: 'row' }, style]}>{children}</Animated.View>;
+}
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
@@ -294,6 +324,8 @@ const styles = StyleSheet.create({
     color: ink,
   },
   move: { gap: 14, paddingLeft: 8 },
+  preview: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 20 },
+  previewCode: { marginTop: 10, fontSize: 40 },
   actions: { flexDirection: 'row' },
   action: { width: 76, alignItems: 'center', justifyContent: 'center' },
 });
