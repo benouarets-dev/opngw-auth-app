@@ -43,6 +43,7 @@ edit it here.
 ## Still open
 
 - Its own app icon (it uses the opngw icons for now).
-- An EAS project (`extra.eas.projectId`) for push tokens.
+- Native APNs instead of Expo push: take over `modules/opngw-push` and its Notification Service
+  Extension from opngw-app once they are done (content-free pushes, relay or direct `.p8`).
 - Encrypted export / transfer to a new phone.
 - HOTP (counter-based) and Steam codes.

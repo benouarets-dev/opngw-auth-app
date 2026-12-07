@@ -1,9 +1,9 @@
 # Sign-in confirmation (number matching)
 
-Status: **the apps are done, the control plane is not.** opngw-control does not have these
-endpoints or the `mfa_challenge` push event yet (as of 2026-12-07). Until it does, the toggle
-"Sign-in requests" in the opngw app is rejected by `PUT /app/push`, and in Authenticator,
-connecting an account works but its push registration fails.
+Status (2026-12-07): **the screens are done in both apps. The control plane, the push extension
+and Authenticator's switch to native APNs are not.** Until the control plane has these endpoints,
+the toggle "Sign-in requests" in the opngw app is rejected by `PUT /app/push`. Authenticator still
+registers through Expo push.
 
 The same contract is used by two apps:
 
@@ -30,30 +30,35 @@ A person can have both. Every registered device gets the push, and the first ans
 
 ## Push
 
-Registration uses the existing endpoint (ADR-0078), with the new event:
+Pushes go through native APNs (the shared module `modules/opngw-push` of opngw-app, no Expo push
+service, no EAS). They go either directly with the installation's `.p8` key or through the relay
+`apn.opngw.com`. Pushes carry **no content**: every push is the fixed alert "New activity" with
+`mutable-content` and no data. The relay never sees an email, host or challenge id.
+
+Registration:
 
 ```http
-PUT /api/v1/app/push
-{ "token": "ExponentPushToken[…]", "events": ["mfa_challenge"] }
+GET /api/v1/app/push/config                                   → whether direct APNs or relay, and the relay URL
+POST {relay_url}/v1/devices                                   → relay_token (relay mode only)
+PUT /api/v1/app/push { "provider": "relay" | "apns", "token": "…", "environment": "…", "bundle_id": "…", "events": ["mfa_challenge"] }
 ```
 
-The message:
+In relay mode, `token` is the relay token. When a push arrives, the Notification Service
+Extension takes the app session from the shared Keychain (App Group) and loads the pending
+notifications from every connected console:
 
-```json
-{
-  "to": "ExponentPushToken[…]",
-  "title": "Sign-in request",
-  "body": "Approve the sign-in of alice@example.com to app.example.com?",
-  "categoryId": "mfa_challenge",
-  "priority": "high",
-  "data": { "kind": "mfa_challenge", "challenge": "<id>", "origin": "https://app.example.com" }
-}
+```http
+GET  /api/v1/app/notifications       → { "notifications": [{ id, title, body, category, data, created_at }] }
+POST /api/v1/app/notifications/ack
 ```
 
-`origin` is the console's public origin. Authenticator uses it to pick the connection, and the opngw
-app ignores a push whose origin is not its session's. `challenge` matches `[A-Za-z0-9_-]{1,128}`.
-The category has two actions: **Review** opens the app and **Deny** answers from the notification
-(device must be unlocked).
+For a sign-in, `category` is `mfa_challenge`, the body is "Approve the sign-in of <email> to
+<host>?" and `data.challenge` holds the id. The extension sets `categoryIdentifier = category` and
+`userInfo = data + { kind, notification, origin }`. The apps read `kind: "mfa_challenge"`,
+`challenge` (`[A-Za-z0-9_-]{1,128}`) and `origin`. The opngw app ignores a push whose origin is
+not its session's, and Authenticator uses `origin` to pick the connection. The category has two
+actions: **Review** opens the app and **Deny** answers from the notification (device must be
+unlocked).
 
 ## API (app session, `Authorization: Bearer opngw_app_…`)
 
@@ -89,10 +94,11 @@ Rules for the control plane:
 
 ## Still open
 
-- Control plane: the endpoints above, `mfa_challenge` in `apps::EVENTS`, the challenge state,
-  sending the push, and the sign-in page that shows the number and waits (poll or SSE).
+- Control plane (opngw-ceo): the endpoints above, the challenge state, the notifications feed
+  and the sign-in page that shows the number and waits (poll or SSE).
+- Push module and extension (opngw-app, `modules/opngw-push`): relay registration and the
+  Notification Service Extension. Authenticator takes the same module over once it is done.
 - The console's `/app/authorize` must accept Authenticator's redirect `opngw-auth://auth`
   (the opngw app uses `opngw://auth`).
-- An EAS project (`extra.eas.projectId`) for Authenticator, so it gets an Expo push token.
 - Deny from the notification while the app is not running needs a background notification task
   (`expo-task-manager`). Until then, the request runs out after its two minutes.
