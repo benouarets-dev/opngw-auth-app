@@ -1,14 +1,11 @@
 import { Stack, router } from 'expo-router';
 import { useState } from 'react';
-import { Text } from 'react-native';
 
 import { t } from '@/lib/i18n';
 import { setSortOrder, sorted, useAccounts, useSortOrder } from '@/lib/vault';
 import { CodeListRow } from '@/ui/code-list-row';
 import { ConnectionRow, useConnectionsWithRequests } from '@/ui/connection-row';
-import { Group, GroupedList } from '@/ui/grouped';
-import { muted } from '@/ui/look';
-import { Empty } from '@/ui/native';
+import { Empty, Row, Screen, Section } from '@/ui/native';
 import { showInfo } from '@/ui/tip';
 
 /**
@@ -92,21 +89,21 @@ export default function Codes() {
   return (
     <>
       {toolbar}
-      <GroupedList onRefresh={connections.length > 0 ? refresh : undefined}>
+      <Screen onRefresh={connections.length > 0 ? refresh : undefined}>
         {connections.length > 0 && !needle ? (
-          <Group title={t('home.opngw')}>
+          <Section title={t('home.opngw')}>
             {connections.map((c) => (
               <ConnectionRow key={c.origin} connection={c} waiting={pending[c.origin] ?? null} />
             ))}
-          </Group>
+          </Section>
         ) : null}
         {list.length === 0 && all.length > 0 ? (
-          <Text style={{ fontSize: 15, color: muted, textAlign: 'center', marginTop: 16 }}>
-            {t('codes.noMatch')}
-          </Text>
+          <Section>
+            <Row title={t('codes.noMatch')} />
+          </Section>
         ) : null}
         {pinned.length > 0 ? (
-          <Group title={t('codes.favorites')}>
+          <Section title={t('codes.favorites')}>
             {pinned.map((account, index) => (
               <CodeListRow
                 key={account.id}
@@ -115,10 +112,10 @@ export default function Codes() {
                 last={index === pinned.length - 1}
               />
             ))}
-          </Group>
+          </Section>
         ) : null}
         {others.length > 0 ? (
-          <Group title={pinned.length > 0 || connections.length > 0 ? t('codes.all') : undefined}>
+          <Section title={pinned.length > 0 || connections.length > 0 ? t('codes.all') : undefined}>
             {others.map((account, index) => (
               <CodeListRow
                 key={account.id}
@@ -127,9 +124,9 @@ export default function Codes() {
                 last={index === others.length - 1}
               />
             ))}
-          </Group>
+          </Section>
         ) : null}
-      </GroupedList>
+      </Screen>
     </>
   );
 }

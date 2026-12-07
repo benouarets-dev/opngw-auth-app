@@ -4,8 +4,7 @@ import { t } from '@/lib/i18n';
 import { sorted, useAccounts, useSortOrder } from '@/lib/vault';
 import { CodeListRow } from '@/ui/code-list-row';
 import { ConnectionRow, useConnectionsWithRequests } from '@/ui/connection-row';
-import { Group, GroupedList } from '@/ui/grouped';
-import { Empty } from '@/ui/native';
+import { Empty, Screen, Section } from '@/ui/native';
 import { showInfo } from '@/ui/tip';
 
 /**
@@ -52,16 +51,16 @@ export default function Home() {
   return (
     <>
       {toolbar}
-      <GroupedList onRefresh={refresh}>
+      <Screen onRefresh={refresh}>
         {connections.length > 0 ? (
-          <Group title={t('home.opngw')}>
+          <Section title={t('home.opngw')}>
             {connections.map((c) => (
               <ConnectionRow key={c.origin} connection={c} waiting={pending[c.origin] ?? null} />
             ))}
-          </Group>
+          </Section>
         ) : null}
         {favorites.length > 0 ? (
-          <Group title={t('codes.favorites')}>
+          <Section title={t('codes.favorites')}>
             {favorites.map((account, index) => (
               <CodeListRow
                 key={account.id}
@@ -70,9 +69,9 @@ export default function Home() {
                 last={index === favorites.length - 1}
               />
             ))}
-          </Group>
+          </Section>
         ) : null}
-      </GroupedList>
+      </Screen>
     </>
   );
 }
