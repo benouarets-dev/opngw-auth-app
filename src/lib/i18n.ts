@@ -15,7 +15,7 @@ const en = {
   'info.connect':
     'In your console, go to Settings › Sign-in & security › Mobile apps and tap Connect Authenticator. Scan the code here or with the Camera app.\n\nWould rather sign in? Use the browser under Advanced.',
   'info.settings':
-    'Face ID locks the app whenever you leave it.\n\nopngw sign-in lets you approve sign-ins to your console from this iPhone.\n\nYour keys stay on this iPhone. They’re not in iCloud or any backup.',
+    'Face ID locks the app whenever you leave it.\n\nNotifications bring sign-in requests right away. Turned off, you see them when you open the app.\n\nopngw sign-in lets you approve sign-ins to your console from this iPhone.\n\nYour keys stay on this iPhone. They’re not in iCloud or any backup.',
   'home.opngw': 'opngw',
   'home.statusOk': 'All clear',
   'home.statusOkPush': 'No sign-ins waiting. New ones arrive as notifications.',
@@ -24,20 +24,16 @@ const en = {
   'home.statusOkCodes': 'Your codes are on this iPhone and nowhere else.',
   'home.suggestLock': 'Lock the app with Face ID',
   'home.suggestLockHint': 'So nobody can read your codes on an unlocked phone.',
-  'home.suggestPush': 'Turn on notifications for %s',
-  'home.suggestPushHint': 'Get sign-in requests right away.',
   'home.lockOn': 'Face ID lock is on',
-  'home.pushOn': 'Notifications are on',
   'home.statusWaiting': 'A sign-in is waiting',
   'home.statusWaitingHint': 'Tap the account below to answer it.',
   'home.statusConfirm': 'Confirm this device',
   'home.statusConfirmHint': 'Pick the number your console shows.',
   'home.statusEmpty': 'Nothing here yet',
-  'home.statusEmptyHint': 'Connect opngw or add your first code below.',
+  'home.statusEmptyHint': 'Add an opngw account or your first code with +.',
   'home.noFavorites': 'No favorites yet',
   'home.noFavoritesHint': 'Touch and hold a code and pin it to see it here.',
   'home.recent': 'Recently used',
-  'home.add': 'Add',
   'info.home':
     'Your opngw accounts and your favorite codes. When someone signs in to one of these accounts, you’ll get a request here. Pull down to check for one.',
   'info.signIn':
@@ -151,6 +147,7 @@ const en = {
 
   'settings.title': 'Settings',
   'settings.security': 'Security',
+  'settings.notifications': 'Notifications',
   'settings.version': 'Version',
   'settings.codes': 'Codes on this device',
 
@@ -161,14 +158,14 @@ const en = {
   'lock.unlock': 'Unlock',
 
   'opngw.title': 'opngw sign-in',
-  'opngw.connect': 'Connect opngw account',
+  'opngw.connect': 'Add account',
   'opngw.active': 'On',
   'opngw.paused': 'Off',
   'opngw.disconnect': 'Disconnect',
   'opngw.disconnectConfirm': 'Disconnect %s?',
   'opngw.disconnectHint': 'Sign-in requests no longer reach this device.',
 
-  'connect.title': 'Connect opngw',
+  'connect.title': 'Add account',
   'connect.scan': 'Scan QR code',
   'connect.advanced': 'Advanced',
   'connect.browser': 'Sign in with the browser',

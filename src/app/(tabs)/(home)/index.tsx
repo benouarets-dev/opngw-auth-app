@@ -1,10 +1,8 @@
 import { Stack, router } from 'expo-router';
 
-import { Alert } from 'react-native';
-
 import { t } from '@/lib/i18n';
 import { canConfirmWithBiometrics, setLockEnabled, useLockEnabled } from '@/lib/lock';
-import { setPush, type Connection } from '@/lib/opngw';
+import type { Connection } from '@/lib/opngw';
 import { sorted, useAccounts, useSortOrder } from '@/lib/vault';
 import { CodeListRow } from '@/ui/code-list-row';
 import { ConnectionRow, useConnectionsWithRequests } from '@/ui/connection-row';
@@ -20,8 +18,8 @@ const RECENT = 3;
 
 /**
  * Home: how things stand at a glance (a sign-in waiting, a device to confirm, or all clear), the
- * favorite codes, the opngw accounts whose sign-ins this device confirms, the recently used codes,
- * and the ways to add more. Pull down to look for requests a push did not bring.
+ * favorite codes, the opngw accounts whose sign-ins this device confirms and the recently used
+ * codes. Pull down to look for requests a push did not bring.
  */
 export default function Home() {
   const { connections, pending, refresh } = useConnectionsWithRequests();
@@ -77,17 +75,6 @@ export default function Home() {
     if (await setLockEnabled(true, t('lock.prompt'))) toast(t('home.lockOn'));
   }
 
-  async function turnOnPush(connection: Connection) {
-    try {
-      const result = await setPush(connection, true);
-      if (result === 'ok') toast(t('home.pushOn'));
-      else if (result === 'denied') Alert.alert(t('push.denied'));
-      else toast(t('push.unavailable'), 'info');
-    } catch {
-      toast(t('push.unavailable'), 'info');
-    }
-  }
-
   return (
     <>
       <Stack.Toolbar placement="right">
@@ -122,16 +109,6 @@ export default function Home() {
               onPress={() => void turnOnLock()}
             />
           ) : null}
-          {silent.map((c) => (
-            <Row
-              key={c.origin}
-              title={t('home.suggestPush', host(c))}
-              subtitle={t('home.suggestPushHint')}
-              icon={{ sf: 'bell.badge.fill', md: 'notifications', color: '#FF3B30' }}
-              tile
-              onPress={() => void turnOnPush(c)}
-            />
-          ))}
         </Section>
 
         {accounts.length > 0 ? (
@@ -176,30 +153,6 @@ export default function Home() {
             ))}
           </Section>
         ) : null}
-
-        <Section title={t('home.add')}>
-          <Row
-            title={t('add.scan')}
-            icon={{ sf: 'qrcode.viewfinder', md: 'qr_code_scanner', color: '#0A84FF' }}
-            tile
-            chevron
-            onPress={() => router.push('/scan')}
-          />
-          <Row
-            title={t('add.manual')}
-            icon={{ sf: 'keyboard', md: 'keyboard', color: '#8E8E93' }}
-            tile
-            chevron
-            onPress={() => router.push('/add')}
-          />
-          <Row
-            title={t('opngw.connect')}
-            icon={{ sf: 'checkmark.shield.fill', md: 'verified_user', color: '#0C0E12' }}
-            tile
-            chevron
-            onPress={() => router.push('/connect')}
-          />
-        </Section>
       </Screen>
     </>
   );

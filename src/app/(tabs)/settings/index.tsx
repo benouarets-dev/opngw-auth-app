@@ -1,19 +1,34 @@
 import Constants from 'expo-constants';
 import { Stack, router } from 'expo-router';
+import { Alert } from 'react-native';
 
 import { t } from '@/lib/i18n';
 import { canConfirmWithBiometrics, setLockEnabled, useLockEnabled } from '@/lib/lock';
-import { connectionTitle, useConnections } from '@/lib/opngw';
+import { connectionTitle, setPush, useConnections, type Connection } from '@/lib/opngw';
 import { useAccounts } from '@/lib/vault';
 import { Row, Screen, Section, ToggleRow } from '@/ui/native';
 import { showInfo } from '@/ui/tip';
+import { toast } from '@/ui/toast';
 
-/** The settings tab: the app lock, the connected opngw accounts, and where the keys are kept. */
+/**
+ * The settings tab: the app lock, notifications per opngw account, the connected accounts, and
+ * where the keys are kept.
+ */
 export default function Settings() {
   const lock = useLockEnabled();
   const connections = useConnections();
   const accounts = useAccounts();
   const biometrics = canConfirmWithBiometrics();
+
+  async function togglePush(connection: Connection, on: boolean) {
+    try {
+      const result = await setPush(connection, on);
+      if (result === 'denied') Alert.alert(t('push.denied'));
+      if (result === 'unavailable') toast(t('push.unavailable'), 'info');
+    } catch {
+      toast(t('push.unavailable'), 'info');
+    }
+  }
 
   return (
     <>
@@ -33,6 +48,21 @@ export default function Settings() {
             onChange={(on) => void setLockEnabled(on, t('lock.prompt'))}
           />
         </Section>
+
+        {connections.some((c) => !c.pending) ? (
+          <Section title={t('settings.notifications')}>
+            {connections
+              .filter((c) => !c.pending)
+              .map((c) => (
+                <ToggleRow
+                  key={c.origin}
+                  title={connectionTitle(c)}
+                  value={c.push}
+                  onChange={(on) => void togglePush(c, on)}
+                />
+              ))}
+          </Section>
+        ) : null}
 
         <Section title={t('opngw.title')}>
           {connections.map((connection) => {
