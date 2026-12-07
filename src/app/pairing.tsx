@@ -44,7 +44,7 @@ export default function PairingScreen() {
   const expired = open !== null && left === 0;
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-  async function settle(status: Pairing['status']) {
+  async function settle(status: 'pending' | 'active' | 'rejected' | 'expired') {
     if (!origin) return;
     if (status === 'active') {
       setState({ kind: 'active', push: await activate(origin) });
@@ -57,10 +57,9 @@ export default function PairingScreen() {
   useEffect(() => {
     if (!connection) return;
     getPairing(connection)
+      // No pairing (signed in through the browser) or already confirmed: active.
       .then((pairing) =>
-        pairing.status === 'pending'
-          ? setState({ kind: 'open', pairing })
-          : void settle(pairing.status)
+        pairing?.status === 'pending' ? setState({ kind: 'open', pairing }) : void settle('active')
       )
       .catch((error: unknown) => {
         // A revoked session (401) has already been removed: the pairing is over.
@@ -92,9 +91,10 @@ export default function PairingScreen() {
           ? Haptics.NotificationFeedbackType.Success
           : Haptics.NotificationFeedbackType.Error
       );
-      await settle(status === 'pending' ? 'rejected' : status);
+      await settle(status);
     } catch (error) {
-      if (error instanceof ApiError && (error.status === 401 || error.status === 409)) {
+      // 401: the console revoked the session (rejected or expired before the answer arrived).
+      if (error instanceof ApiError && error.status === 401) {
         await forget(connection.origin);
         setState({ kind: 'rejected' });
       } else {
@@ -146,7 +146,7 @@ export default function PairingScreen() {
         <Text style={styles.sub}>
           {t(
             'pairing.sub',
-            connectionTitle(connection),
+            state.pairing.account || connectionTitle(connection),
             connection.origin.replace(/^https?:\/\//, '')
           )}
         </Text>

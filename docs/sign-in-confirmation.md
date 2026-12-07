@@ -65,20 +65,26 @@ Advanced.
 
 ## Confirming a new device (stage 1c)
 
-Trading the code makes a **pending** app session. A pending session reaches only `GET /me` and
-`/app/pairing/*`, and gets no pushes. The console shows a number next to the new device. The app
-offers three numbers, the person taps the console's number and confirms with Face ID:
+Trading the code makes a **pending** app session. A pending session may only call
+`GET /api/v1/me`, `GET /api/v1/app/pairing` and `POST /api/v1/app/pairing/confirm`. Anything else
+answers 403 `pairing_pending`, and the session gets no pushes. The console shows a number next to
+the new device. The app offers three numbers, the person taps the console's number and confirms
+with Face ID. Error bodies are `{ "error", "message" }` everywhere.
 
 ```http
-GET  <api>/api/v1/app/pairing           → { "status": "pending" | "active" | "rejected" | "expired", "numbers": [3 ints], "expires_at": "…" }
-POST <api>/api/v1/app/pairing/confirm { "number": 42 } → { "status": "active" | "rejected" | "expired" }
+GET <api>/api/v1/app/pairing
+→ 200 { "id", "status": "pending" | "active", "client", "surface": "console" | "platform" | "cli",
+        "account", "numbers": [3 ints] (pending) | [], "expires_at": "…" (10 min after the scan) | null }
+→ 404 no_pairing   the session did not come from a code (browser sign-in): treat it as active
+→ 401              the session was revoked (rejected or expired): forget it, "start again in the console"
+
+POST <api>/api/v1/app/pairing/confirm { "number": 42 }
+→ 200 { "status": "active" | "rejected" | "expired" }   (an already confirmed device gets "active")
+→ 404 no_pairing · 400 bad_request · 401 after rejected or expired
 ```
 
-The right number makes the session `active`, and only then does the app register for pushes. A
-wrong number, or no answer within 10 minutes, makes the console revoke the session (401 after
-that). The app then forgets the connection and says "Pairing rejected, start again in the
-console". The exact shapes come from the server work (mfa); the ones above are what the apps and
-the mock assume until then.
+Only an `active` session registers for pushes. `surface: "cli"` means the pairing came from
+`opngw app connect`. The mock (`scripts/mock-console.mjs`) answers exactly like this.
 
 ## Push
 

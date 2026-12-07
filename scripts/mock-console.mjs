@@ -37,6 +37,7 @@ function newPairing() {
   const choices = new Set([number]);
   while (choices.size < 3) choices.add(randomInt(10, 100));
   return {
+    id: randomUUID(),
     status: 'pending',
     number,
     numbers: [...choices].sort(() => Math.random() - 0.5),
@@ -160,15 +161,24 @@ createServer(async (req, res) => {
 
   // A pending session reaches only /me and the pairing (stage 1c).
   if (path === '/api/v1/app/pairing') {
+    const pending = session.status === 'pending';
     return send(res, 200, {
+      id: session.id,
       status: session.status,
-      numbers: session.status === 'pending' ? session.numbers : [],
-      expires_at: new Date(session.expires).toISOString(),
+      client: 'authenticator',
+      surface: 'console',
+      account: EMAIL,
+      numbers: pending ? session.numbers : [],
+      expires_at: pending ? new Date(session.expires).toISOString() : null,
     });
   }
   if (req.method === 'POST' && path === '/api/v1/app/pairing/confirm') {
+    // An already confirmed device gets 'active' again.
     if (session.status !== 'pending') return send(res, 200, { status: session.status });
     const { number } = await json(req);
+    if (!Number.isInteger(number)) {
+      return send(res, 400, { error: 'bad_request', message: 'number must be an integer' });
+    }
     if (number === session.number) {
       session.status = 'active';
       console.log('Pairing confirmed: active');
@@ -180,7 +190,7 @@ createServer(async (req, res) => {
     return send(res, 200, { status: 'rejected' });
   }
   if (session.status === 'pending' && path !== '/api/v1/me') {
-    return send(res, 403, { error: 'app_pending', message: 'Confirm this device first.' });
+    return send(res, 403, { error: 'pairing_pending', message: 'Confirm this device first.' });
   }
 
   if (path === '/api/v1/me') return send(res, 200, { user: { email: EMAIL } });
