@@ -247,8 +247,11 @@ export async function connectWithCode(origin: string, code: string): Promise<Con
     body: JSON.stringify({
       code,
       device_name: `${t('app.name')} · ${Device.deviceName ?? Device.modelName ?? 'iPhone'}`,
+      // The console made the code for one app; another app's code is refused (409).
+      client: 'authenticator',
     }),
   });
+  if (response.status === 409) return { ok: false, reason: 'failed', message: t('link.otherApp') };
   if (!response.ok) {
     return { ok: false, reason: 'failed', message: (await toError(response)).message };
   }

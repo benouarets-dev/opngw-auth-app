@@ -109,6 +109,8 @@ const en = {
   'link.connect': 'Connect',
   'link.connected': 'Connected to %s',
   'link.connectedHint': 'Sign-in requests now come to this device.',
+  'link.otherApp':
+    'This code is for the opngw app. In the console, use Account › Connect Authenticator instead.',
   'link.expired': 'The code may have expired. Show a new one in the console.',
   'connect.cloud': 'opngw Cloud',
   'connect.ownInstance': 'Use your own instance',

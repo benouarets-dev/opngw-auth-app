@@ -42,7 +42,8 @@ Camera app opens the app through a Universal Link, or the app's own scanner read
 loads the configuration from the link's origin and trades the code for an app session:
 
 ```http
-POST <api>/app/connect { "code": "…", "device_name": "…" } → { "token": "opngw_app_…" }   (like /app/token)
+POST <api>/app/connect { "code": "…", "device_name": "…", "client": "app" | "authenticator" }
+→ { "token": "opngw_app_…" }   (like /app/token; 409 when the code was made for the other app)
 ```
 
 | App | Link | AASA |
@@ -51,7 +52,8 @@ POST <api>/app/connect { "code": "…", "device_name": "…" } → { "token": "o
 | Authenticator | `https://<console>/authenticator/connect?code=…` | `/authenticator/connect*` → `<team>.com.opngw.authenticator` |
 
 If both apps claimed the same path, iOS would open only one of them. That is why there are two
-paths, and two QR codes in the console. The configuration must name exactly the origin it was
+paths, and two QR codes in the console. The console stores the client with the code
+(`OPNGW_APPLE_APP_IDS` lists both app IDs), and the session carries it. The configuration must name exactly the origin it was
 loaded from as `console`, and every address in it must be https. A development build also accepts
 http on the local network (`scripts/mock-console.mjs`). The app asks before it connects, because
 a link can come from anywhere. Signing in through the browser (`/app/authorize`) stays under

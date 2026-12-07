@@ -98,7 +98,10 @@ createServer(async (req, res) => {
     });
   }
   if (req.method === 'POST' && path === '/api/v1/app/connect') {
-    const { code, device_name } = await json(req);
+    const { code, device_name, client } = await json(req);
+    if (codes.has(code) && client !== 'authenticator') {
+      return send(res, 409, { error: 'wrong_client', message: 'This code is for another app.' });
+    }
     const expires = codes.get(code);
     codes.delete(code);
     if (!expires || expires < Date.now()) {
