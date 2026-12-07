@@ -13,8 +13,8 @@ const RECENT = 3;
 
 /**
  * Home: how things stand at a glance (a sign-in waiting, a device to confirm, or all clear), the
- * opngw accounts whose sign-ins this device confirms, the favorite and recently used codes, and the
- * ways to add more. Pull down to look for requests a push did not bring.
+ * favorite codes, the opngw accounts whose sign-ins this device confirms, the recently used codes,
+ * and the ways to add more. Pull down to look for requests a push did not bring.
  */
 export default function Home() {
   const { connections, pending, refresh } = useConnectionsWithRequests();
@@ -84,14 +84,6 @@ export default function Home() {
         </Section>
 
 
-        {connections.length > 0 ? (
-          <Section title={t('home.opngw')}>
-            {connections.map((c) => (
-              <ConnectionRow key={c.origin} connection={c} waiting={pending[c.origin] ?? null} />
-            ))}
-          </Section>
-        ) : null}
-
         {accounts.length > 0 ? (
           <Section title={t('codes.favorites')}>
             {favorites.length > 0 ? (
@@ -111,6 +103,14 @@ export default function Home() {
                 onPress={() => router.navigate('/codes')}
               />
             )}
+          </Section>
+        ) : null}
+
+        {connections.length > 0 ? (
+          <Section title={t('home.opngw')}>
+            {connections.map((c) => (
+              <ConnectionRow key={c.origin} connection={c} waiting={pending[c.origin] ?? null} />
+            ))}
           </Section>
         ) : null}
 
