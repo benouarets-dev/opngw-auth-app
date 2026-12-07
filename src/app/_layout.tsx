@@ -1,0 +1,84 @@
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { useEffect, useState } from 'react';
+import { useColorScheme } from 'react-native';
+
+import '@/lib/push';
+import { t } from '@/lib/i18n';
+import { loadLock, unlock, useLocked } from '@/lib/lock';
+import { loadConnections } from '@/lib/opngw';
+import { loadAccounts } from '@/lib/vault';
+import { Empty } from '@/ui/native';
+import { ToastHost } from '@/ui/toast';
+
+SplashScreen.preventAutoHideAsync();
+const ready = Promise.all([loadAccounts(), loadLock(), loadConnections()]).finally(() =>
+  SplashScreen.hideAsync()
+);
+
+export default function RootLayout() {
+  const scheme = useColorScheme();
+  const [loaded, setLoaded] = useState(false);
+  const locked = useLocked();
+
+  useEffect(() => {
+    void ready.then(() => setLoaded(true));
+  }, []);
+
+  useEffect(() => {
+    if (loaded && locked) void unlock(t('lock.prompt'));
+  }, [loaded, locked]);
+
+  if (!loaded) return null;
+  return (
+    <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
+      {locked ? (
+        <Empty
+          title={t('lock.title')}
+          description={t('lock.hint')}
+          icon={{ sf: 'lock.fill', md: 'lock' }}
+          action={{ label: t('lock.unlock'), onPress: () => void unlock(t('lock.prompt')) }}
+        />
+      ) : (
+        <Stack
+          screenOptions={{
+            headerBackButtonDisplayMode: 'minimal',
+            headerShadowVisible: false,
+          }}>
+          <Stack.Screen
+            name="index"
+            options={{ title: t('app.name'), headerLargeTitle: true, headerTransparent: true }}
+          />
+          <Stack.Screen name="add" options={{ title: t('add.title'), presentation: 'formSheet' }} />
+          <Stack.Screen
+            name="scan"
+            options={{ title: t('scan.title'), presentation: 'fullScreenModal' }}
+          />
+          <Stack.Screen name="account/[id]" options={{ title: '' }} />
+          <Stack.Screen
+            name="settings"
+            options={{
+              title: t('settings.title'),
+              headerLargeTitle: true,
+              headerTransparent: true,
+            }}
+          />
+          <Stack.Screen
+            name="connect"
+            options={{ title: t('connect.title'), presentation: 'formSheet' }}
+          />
+          <Stack.Screen
+            name="challenge"
+            options={{
+              title: t('challenge.title'),
+              presentation: 'fullScreenModal',
+              gestureEnabled: false,
+            }}
+          />
+          <Stack.Screen name="auth" options={{ headerShown: false }} />
+        </Stack>
+      )}
+      <ToastHost />
+    </ThemeProvider>
+  );
+}

@@ -1,0 +1,147 @@
+import { getLocales } from 'expo-localization';
+
+// The app's messages (English, like the opngw app).
+
+const en = {
+  'app.name': 'Authenticator',
+
+  'common.cancel': 'Cancel',
+  'common.close': 'Close',
+  'common.error': 'Something went wrong',
+  'common.ok': 'OK',
+
+  'codes.search': 'Search accounts',
+  'codes.empty': 'No accounts yet',
+  'codes.emptyHint':
+    'Turn on two-step sign-in at a service (GitHub, Google, AWS, …) and scan the QR code it shows.',
+  'codes.copied': 'Code copied',
+  'codes.copyHint': 'Copies the code. Touch and hold for the account.',
+
+  'add.title': 'Add account',
+  'add.scan': 'Scan QR code',
+  'add.manual': 'Enter key',
+  'add.issuer': 'Service (e.g. GitHub)',
+  'add.label': 'Account (e.g. your email)',
+  'add.secret': 'Key',
+  'add.secretHint':
+    'The key the service shows next to its QR code, or the whole otpauth:// link. Spaces do not matter.',
+  'add.advanced': 'Advanced',
+  'add.advancedHint': 'Change these only when the service names other values.',
+  'add.algorithm': 'Algorithm',
+  'add.digits': 'Digits',
+  'add.period': 'Period',
+  'add.seconds': '%s seconds',
+  'add.save': 'Add account',
+  'add.added': 'Account added',
+  'add.addedMany': '%s accounts added',
+  'add.exists': 'Already added',
+  'add.invalid': 'This account cannot be added',
+
+  'parse.notOtpauth': 'This is not a two-step sign-in code. Scan the QR code the service shows.',
+  'parse.hotp':
+    'Counter-based codes (HOTP) are not supported. Ask the service for time-based codes (TOTP).',
+  'parse.secret': 'The key is not valid. Check it, or scan the QR code.',
+  'parse.algorithm': 'The service uses an algorithm this app does not support.',
+  'parse.digits': 'Codes must have 6, 7 or 8 digits.',
+  'parse.period': 'The period must be between 10 and 300 seconds.',
+
+  'scan.title': 'Scan QR code',
+  'scan.hint': 'Point the camera at the QR code of the service.',
+  'scan.invalid': 'Not added',
+  'scan.permission': 'Camera access needed',
+  'scan.permissionHint': 'The camera only reads the QR code; nothing is recorded.',
+  'scan.allow': 'Allow camera',
+  'scan.openSettings': 'Open Settings',
+
+  'account.name': 'Name',
+  'account.save': 'Save name',
+  'account.saved': 'Saved',
+  'account.order': 'Position',
+  'account.moveUp': 'Move up',
+  'account.moveDown': 'Move down',
+  'account.added': 'Added',
+  'account.storedHint':
+    'The key is stored only on this device, never in iCloud or a backup. Keep the recovery codes of the service for a new phone.',
+  'account.delete': 'Remove account',
+  'account.deleteConfirm': 'Remove %s?',
+  'account.deleteHint':
+    'You can no longer make its codes. Turn off two-step sign-in at the service first, or keep its recovery codes.',
+  'account.gone': 'This account was removed',
+
+  'settings.title': 'Settings',
+  'settings.security': 'Security',
+  'settings.version': 'Version',
+  'settings.storage':
+    'Keys and sessions are kept in the Keychain of this device only and are readable only while it is unlocked.',
+
+  'lock.toggle': 'Require Face ID',
+  'lock.footer': 'Asks for Face ID or Touch ID whenever the app opens.',
+  'lock.prompt': 'Unlock Authenticator',
+  'lock.title': 'Authenticator is locked',
+  'lock.hint': 'Unlock with Face ID to see your codes.',
+  'lock.unlock': 'Unlock',
+
+  'opngw.title': 'opngw sign-in',
+  'opngw.footer':
+    'Confirm sign-ins to your opngw console here: you get a notification, pick the number your browser shows and confirm with Face ID. Touch and hold an account for its options.',
+  'opngw.connect': 'Connect opngw account',
+  'opngw.active': 'On',
+  'opngw.paused': 'Off',
+  'opngw.pushOn': 'Turn on sign-in requests',
+  'opngw.pushOff': 'Turn off sign-in requests',
+  'opngw.disconnect': 'Disconnect',
+  'opngw.disconnectConfirm': 'Disconnect %s?',
+  'opngw.disconnectHint': 'Sign-in requests no longer reach this device.',
+
+  'connect.title': 'Connect opngw',
+  'connect.cloud': 'opngw Cloud',
+  'connect.ownInstance': 'Use your own instance',
+  'connect.useCloud': 'Use opngw Cloud',
+  'connect.placeholder': 'app.example.com',
+  'connect.hint': 'You confirm the connection in the console with your passkey or SSO.',
+  'connect.button': 'Connect',
+  'connect.done': 'Connected',
+  'connect.failed': 'Connecting failed',
+  'connect.https': 'The address must use https.',
+  'connect.invalid': 'Enter a valid address.',
+
+  'push.channel': 'Sign-in requests',
+  'push.denied': 'Allow notifications for Authenticator in Settings to get sign-in requests.',
+  'push.unavailable': 'Notifications are not available on this device.',
+
+  'challenge.title': 'Sign-in request',
+  'challenge.review': 'Review',
+  'challenge.deny': 'Deny',
+  'challenge.heading': 'Are you trying to sign in?',
+  'challenge.sub': '%s at %s',
+  'challenge.device': 'Device',
+  'challenge.location': 'Location',
+  'challenge.ip': 'IP address',
+  'challenge.time': 'Time',
+  'challenge.question': 'Tap the number your browser shows',
+  'challenge.choose': 'Number %s',
+  'challenge.prompt': 'Confirm the sign-in',
+  'challenge.notMe': 'It wasn’t me',
+  'challenge.report': 'Deny and report',
+  'challenge.reportConfirm': 'Deny and report this sign-in?',
+  'challenge.reportHint':
+    'The sign-in is refused and recorded as a security event. Change your password if someone else knows it.',
+  'challenge.approved': 'Sign-in approved',
+  'challenge.denied': 'Sign-in denied',
+  'challenge.expired': 'This request is no longer open',
+  'challenge.wrong': 'Wrong number',
+  'challenge.wrongHint': 'The sign-in was denied. Sign in again in your browser.',
+  'challenge.unavailable': 'Sign-in request not found',
+} as const;
+
+export type MessageKey = keyof typeof en;
+
+/** The app speaks English; the device's region still picks the clock and number style. */
+const region = getLocales()[0]?.regionCode;
+export const locale = region ? `en-${region}` : 'en';
+const messages: Record<MessageKey, string> = en;
+
+/** The message of `key` with each `%s` replaced by the next of `args`. */
+export function t(key: MessageKey, ...args: string[]): string {
+  return args.reduce<string>((message, arg) => message.replace('%s', arg), messages[key]);
+}

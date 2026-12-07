@@ -1,0 +1,48 @@
+# Authenticator (opngw-auth-app)
+
+A standalone authenticator app for iOS and Android, built with Expo / React Native. On the home
+screen it is called **Authenticator**.
+
+- **Codes from any service.** TOTP (RFC 6238) from SHA-1, SHA-256 or SHA-512, with 6, 7 or 8
+  digits and any period from 10 to 300 s. You add an account by scanning its QR code
+  (`otpauth://totp/…`), by typing its key, or by pasting the link. A **Google Authenticator export**
+  (`otpauth-migration://…`) brings several accounts in one scan. Tap a code to copy it. Touch and
+  hold for rename, order and remove.
+- **opngw sign-in confirmation.** Connect one or more opngw consoles (opngw Cloud or your own
+  instance). A sign-in then arrives as a push: pick the number the browser shows and confirm with
+  Face ID. See [docs/sign-in-confirmation.md](docs/sign-in-confirmation.md). The control plane's
+  part of this is not built yet.
+- **App lock** with Face ID / Touch ID (optional).
+
+The opngw app (`opngw-app`) confirms the same sign-ins, but only from the notification. It has no
+codes and no list.
+
+## Security
+
+- Each account (with its key) is its own Keychain / Keystore item,
+  `WHEN_UNLOCKED_THIS_DEVICE_ONLY`. It is not in iCloud and not in a backup (`allowBackup: false`
+  on Android). A new phone therefore needs each service's recovery codes, or setting it up again
+  there.
+- The Face ID confirmation is a Keychain item with `requireAuthentication`, so no extra native
+  module is needed.
+- The camera only reads QR codes. The app has no analytics, and it talks only to the opngw
+  consoles you connect.
+
+## Development
+
+```bash
+npm install
+npm test               # RFC 4226 / RFC 6238 test vectors, otpauth and migration parsing
+npx expo run:ios       # development build (expo-camera, expo-secure-store need one)
+scripts/check.sh       # all gates: lint, typecheck, expo-doctor, bundle, secret scan
+```
+
+`src/ui/kit` is vendored from opngw-ui, like in opngw-app (`scripts/sync-native-ui.sh`). Do not
+edit it here.
+
+## Still open
+
+- Its own app icon (it uses the opngw icons for now).
+- An EAS project (`extra.eas.projectId`) for push tokens.
+- Encrypted export / transfer to a new phone.
+- HOTP (counter-based) and Steam codes.

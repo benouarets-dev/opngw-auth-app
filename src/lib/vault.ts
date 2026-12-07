@@ -1,0 +1,118 @@
+import * as Crypto from 'expo-crypto';
+import * as SecureStore from 'expo-secure-store';
+import { useSyncExternalStore } from 'react';
+
+import type { OtpParams } from './otp';
+
+// The accounts whose codes the app shows. Each one (with its secret) is a Keychain / Keystore item
+// of this device only, readable only while the device is unlocked: never synced to iCloud, never in
+// a backup, so a lost or replaced phone needs the service's recovery codes. An index item keeps the
+// order. The secrets stay in memory while the app runs, as the codes are made from them.
+
+export interface Account extends OtpParams {
+  id: string;
+  /** ISO time it was added. */
+  added_at: string;
+}
+
+const INDEX = 'auth.accounts';
+const item = (id: string) => `auth.account.${id}`;
+const options: SecureStore.SecureStoreOptions = {
+  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+};
+
+let accounts: Account[] = [];
+let loaded = false;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((listener) => listener());
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+async function readJson<T>(key: string): Promise<T | null> {
+  const raw = await SecureStore.getItemAsync(key, options).catch(() => null);
+  try {
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Reads the accounts once at start-up. */
+export async function loadAccounts(): Promise<void> {
+  if (loaded) return;
+  const ids = (await readJson<string[]>(INDEX)) ?? [];
+  const found = await Promise.all(ids.map((id) => readJson<Account>(item(id))));
+  accounts = found.filter((account): account is Account => account !== null);
+  loaded = true;
+  emit();
+}
+
+export function useAccounts(): Account[] {
+  return useSyncExternalStore(subscribe, () => accounts);
+}
+
+export function useAccount(id: string): Account | undefined {
+  return useAccounts().find((account) => account.id === id);
+}
+
+async function saveIndex(next: Account[]): Promise<void> {
+  await SecureStore.setItemAsync(INDEX, JSON.stringify(next.map((a) => a.id)), options);
+  accounts = next;
+  emit();
+}
+
+/** The same secret for the same service and name is the same account. */
+const same = (a: OtpParams, b: OtpParams) =>
+  a.secret === b.secret && a.issuer === b.issuer && a.label === b.label;
+
+/** Adds accounts (a scan may carry several); returns how many were new. */
+export async function addAccounts(list: OtpParams[]): Promise<number> {
+  const fresh = list.filter(
+    (params, index) =>
+      !accounts.some((existing) => same(existing, params)) &&
+      list.findIndex((other) => same(other, params)) === index
+  );
+  const added: Account[] = fresh.map((params) => ({
+    ...params,
+    id: Crypto.randomUUID(),
+    added_at: new Date().toISOString(),
+  }));
+  for (const account of added) {
+    await SecureStore.setItemAsync(item(account.id), JSON.stringify(account), options);
+  }
+  if (added.length > 0) await saveIndex([...accounts, ...added]);
+  return added.length;
+}
+
+/** Changes the shown service and name; the secret and its settings stay. */
+export async function renameAccount(id: string, issuer: string, label: string): Promise<void> {
+  const account = accounts.find((a) => a.id === id);
+  if (!account) return;
+  const next = { ...account, issuer: issuer.trim(), label: label.trim() };
+  await SecureStore.setItemAsync(item(id), JSON.stringify(next), options);
+  accounts = accounts.map((a) => (a.id === id ? next : a));
+  emit();
+}
+
+export async function moveAccount(id: string, offset: -1 | 1): Promise<void> {
+  const from = accounts.findIndex((a) => a.id === id);
+  const to = from + offset;
+  if (from < 0 || to < 0 || to >= accounts.length) return;
+  const next = [...accounts];
+  [next[from], next[to]] = [next[to], next[from]];
+  await saveIndex(next);
+}
+
+/** Removes the account and its secret from the device. */
+export async function deleteAccount(id: string): Promise<void> {
+  await saveIndex(accounts.filter((a) => a.id !== id));
+  await SecureStore.deleteItemAsync(item(id), options).catch(() => undefined);
+}
+
+/** The service's name, or the account's when the link named no service. */
+export function title(account: OtpParams): string {
+  return account.issuer || account.label || '—';
+}

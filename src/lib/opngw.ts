@@ -1,0 +1,228 @@
+import Constants from 'expo-constants';
+import * as Crypto from 'expo-crypto';
+import * as Device from 'expo-device';
+import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
+import * as SecureStore from 'expo-secure-store';
+import * as WebBrowser from 'expo-web-browser';
+import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
+
+import { t } from './i18n';
+
+// opngw accounts whose sign-ins this app confirms, like the opngw app (ADR-0078): the console's
+// /app/authorize page runs in the system's authentication browser, the person approves, and the app
+// redeems the one-time code with its PKCE verifier for a revocable app session. With that session
+// the app registers its push token for one event only, `mfa_challenge`. Several consoles (opngw
+// Cloud, an own instance) can be connected; a push names the console it comes from.
+
+export const REDIRECT_URI = 'opngw-auth://auth';
+export const CLOUD_ORIGIN = 'https://app.opngw.com';
+export const MFA_EVENT = 'mfa_challenge';
+
+export interface Connection {
+  /** Console origin, e.g. `https://app.opngw.com`; the management API is under `/api/v1`. */
+  origin: string;
+  token: string;
+  /** The person's email, shown in the list. */
+  email: string;
+  /** Whether this device is registered for its sign-in pushes. */
+  push: boolean;
+}
+
+const KEY = 'auth.opngw';
+const options: SecureStore.SecureStoreOptions = {
+  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+};
+
+let connections: Connection[] = [];
+let loaded = false;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((listener) => listener());
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export async function loadConnections(): Promise<void> {
+  if (loaded) return;
+  const raw = await SecureStore.getItemAsync(KEY, options).catch(() => null);
+  try {
+    connections = raw ? (JSON.parse(raw) as Connection[]) : [];
+  } catch {
+    connections = [];
+  }
+  loaded = true;
+  emit();
+}
+
+export function useConnections(): Connection[] {
+  return useSyncExternalStore(subscribe, () => connections);
+}
+
+export function getConnection(origin: string): Connection | undefined {
+  return connections.find((c) => c.origin === origin);
+}
+
+async function save(next: Connection[]): Promise<void> {
+  await SecureStore.setItemAsync(KEY, JSON.stringify(next), options);
+  connections = next;
+  emit();
+}
+
+async function put(connection: Connection): Promise<void> {
+  await save([...connections.filter((c) => c.origin !== connection.origin), connection]);
+}
+
+/** Error answer of the management API: `{"error": code, "message": text}`. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string
+  ) {
+    super(message);
+  }
+}
+
+async function toError(response: Response): Promise<ApiError> {
+  try {
+    const body = (await response.json()) as { error?: string; message?: string };
+    return new ApiError(
+      response.status,
+      body.error ?? 'error',
+      body.message ?? response.statusText
+    );
+  } catch {
+    return new ApiError(response.status, 'error', response.statusText || `HTTP ${response.status}`);
+  }
+}
+
+/** A request to a connected console's API with its app session. */
+export async function api<T>(
+  connection: Pick<Connection, 'origin' | 'token'>,
+  path: string,
+  init: { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: unknown } = {}
+): Promise<T> {
+  const headers: Record<string, string> = {
+    accept: 'application/json',
+    authorization: `Bearer ${connection.token}`,
+  };
+  if (init.body !== undefined) headers['content-type'] = 'application/json';
+  const response = await fetch(`${connection.origin}/api/v1${path}`, {
+    method: init.method ?? 'GET',
+    headers,
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+  if (response.status === 401) {
+    // The app session ended (revoked in the console): the connection is gone.
+    await save(connections.filter((c) => c.origin !== connection.origin));
+  }
+  if (!response.ok) throw await toError(response);
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+/** Normalizes what the person typed (`app.example.com`, a full URL) to an https origin. */
+export function normalizeOrigin(input: string): string {
+  const trimmed = input.trim().replace(/\/+$/, '');
+  const url = new URL(/^[a-z]+:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+  const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) {
+    throw new Error('https_required');
+  }
+  return url.origin;
+}
+
+function base64url(bytes: Uint8Array): string {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export type ConnectResult =
+  { ok: true; push: PushResult } | { ok: false; reason: 'cancelled' | 'failed'; message?: string };
+
+/** Connects an opngw account and registers this device for its sign-in pushes. */
+export async function connect(origin: string): Promise<ConnectResult> {
+  const verifier = base64url(Crypto.getRandomBytes(32));
+  const challenge = base64url(
+    new Uint8Array(
+      await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, new TextEncoder().encode(verifier))
+    )
+  );
+  const state = base64url(Crypto.getRandomBytes(16));
+  const params = new URLSearchParams({
+    redirect_uri: REDIRECT_URI,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    state,
+    name: `${t('app.name')} · ${Device.deviceName ?? Device.modelName ?? 'iPhone'}`,
+  });
+  const result = await WebBrowser.openAuthSessionAsync(
+    `${origin}/app/authorize?${params}`,
+    REDIRECT_URI
+  );
+  if (result.type !== 'success') return { ok: false, reason: 'cancelled' };
+
+  const answer = new URL(result.url).searchParams;
+  if (answer.get('state') !== state) return { ok: false, reason: 'failed', message: 'state' };
+  const code = answer.get('code');
+  if (!code) {
+    return { ok: false, reason: answer.get('error') === 'access_denied' ? 'cancelled' : 'failed' };
+  }
+  const response = await fetch(`${origin}/api/v1/app/token`, {
+    method: 'POST',
+    headers: { accept: 'application/json', 'content-type': 'application/json' },
+    body: JSON.stringify({ code, code_verifier: verifier }),
+  });
+  if (!response.ok) {
+    return { ok: false, reason: 'failed', message: (await toError(response)).message };
+  }
+  const { token } = (await response.json()) as { token: string };
+  const me = await api<{ user: { email: string } }>({ origin, token }, '/me').catch(() => null);
+  const connection: Connection = { origin, token, email: me?.user.email ?? '', push: false };
+  await put(connection);
+  return { ok: true, push: await setPush(connection, true) };
+}
+
+export type PushResult = 'ok' | 'denied' | 'unavailable';
+
+async function expoToken(): Promise<string | null> {
+  if (!Device.isDevice) return null;
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('sign-in', {
+      name: t('push.channel'),
+      importance: AndroidImportance.MAX,
+    });
+  }
+  const projectId: string | undefined =
+    Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+  if (!projectId) return null;
+  return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+}
+
+/** Registers this device for a console's sign-in pushes, or ends that. */
+export async function setPush(connection: Connection, on: boolean): Promise<PushResult> {
+  if (on) {
+    const permission = await Notifications.requestPermissionsAsync();
+    if (!permission.granted) return 'denied';
+    const token = await expoToken();
+    if (!token) return 'unavailable';
+    await api(connection, '/app/push', { method: 'PUT', body: { token, events: [MFA_EVENT] } });
+  } else {
+    await api(connection, '/app/push', { method: 'DELETE' });
+  }
+  await put({ ...connection, push: on });
+  return 'ok';
+}
+
+/** Ends the app session on the console (best effort) and forgets the connection. */
+export async function disconnect(origin: string): Promise<void> {
+  const connection = getConnection(origin);
+  if (connection) {
+    await api(connection, '/app/session', { method: 'DELETE' }).catch(() => undefined);
+  }
+  await save(connections.filter((c) => c.origin !== origin));
+}
