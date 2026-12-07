@@ -8,7 +8,8 @@ import { formatDateTime } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { canConfirmWithBiometrics, confirmWithBiometrics } from '@/lib/lock';
 
-import { Button, DetailList, Gauge, MenuButton } from './kit';
+import { IconMenu } from './icon-menu';
+import { Button, DetailList, Gauge } from './kit';
 import { Empty } from './native';
 
 const color = (ios: string, android: string) =>
@@ -183,10 +184,9 @@ export function ChallengeView({ origin, load, approve, deny, done }: ChallengeVi
         />
         <View style={styles.spacer} />
         {expired ? null : (
-          <MenuButton
-            label={t('challenge.deny')}
-            icon={{ sf: 'xmark.circle', md: 'block' }}
-            accessibilityLabel={t('challenge.denyMenu')}
+          <IconMenu
+            label={t('challenge.denyMenu')}
+            icon={{ sf: 'xmark', md: 'close' }}
             items={[
               {
                 label: t('challenge.deny'),
