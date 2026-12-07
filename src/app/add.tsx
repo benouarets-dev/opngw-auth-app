@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { useState } from 'react';
 import { Alert } from 'react-native';
 
@@ -10,6 +10,7 @@ import { Field, PickerRow } from '@/ui/form';
 import { Row, Screen, Section } from '@/ui/native';
 import { parseError } from '@/ui/parse-error';
 import { toast } from '@/ui/toast';
+import { showInfo } from '@/ui/tip';
 
 const DIGITS = ['6', '7', '8'] as const;
 const PERIODS = ['30', '60'] as const;
@@ -46,41 +47,50 @@ export default function AddManually() {
   }
 
   return (
-    <Screen>
-      <Section>
-        <Field label={t('add.issuer')} onChange={setIssuer} autoFocus />
-        <Field label={t('add.label')} onChange={setLabel} />
-      </Section>
-      <Section footer={t('add.secretHint')}>
-        <Field label={t('add.secret')} onChange={setSecret} secure />
-      </Section>
-      <Section title={t('add.advanced')} footer={t('add.advancedHint')}>
-        <PickerRow
-          label={t('add.algorithm')}
-          value={algorithm}
-          options={ALGORITHMS.map((a) => ({ value: a, label: a.replace('SHA', 'SHA-') }))}
-          onChange={setAlgorithm}
+    <>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon="info.circle"
+          accessibilityLabel={t('info.label')}
+          onPress={() => showInfo(t('add.title'), t('info.add'))}
         />
-        <PickerRow
-          label={t('add.digits')}
-          value={digits}
-          options={DIGITS.map((d) => ({ value: d, label: d }))}
-          onChange={setDigits}
-        />
-        <PickerRow
-          label={t('add.period')}
-          value={period}
-          options={PERIODS.map((p) => ({ value: p, label: t('add.seconds', p) }))}
-          onChange={setPeriod}
-        />
-      </Section>
-      <Section>
-        <Row
-          title={t('add.save')}
-          icon={{ sf: 'plus.circle.fill', md: 'add_circle' }}
-          onPress={secret.trim() ? save : undefined}
-        />
-      </Section>
-    </Screen>
+      </Stack.Toolbar>
+      <Screen>
+        <Section>
+          <Field label={t('add.issuer')} onChange={setIssuer} autoFocus />
+          <Field label={t('add.label')} onChange={setLabel} />
+        </Section>
+        <Section>
+          <Field label={t('add.secret')} onChange={setSecret} secure />
+        </Section>
+        <Section title={t('add.advanced')}>
+          <PickerRow
+            label={t('add.algorithm')}
+            value={algorithm}
+            options={ALGORITHMS.map((a) => ({ value: a, label: a.replace('SHA', 'SHA-') }))}
+            onChange={setAlgorithm}
+          />
+          <PickerRow
+            label={t('add.digits')}
+            value={digits}
+            options={DIGITS.map((d) => ({ value: d, label: d }))}
+            onChange={setDigits}
+          />
+          <PickerRow
+            label={t('add.period')}
+            value={period}
+            options={PERIODS.map((p) => ({ value: p, label: t('add.seconds', p) }))}
+            onChange={setPeriod}
+          />
+        </Section>
+        <Section>
+          <Row
+            title={t('add.save')}
+            icon={{ sf: 'plus.circle.fill', md: 'add_circle' }}
+            onPress={secret.trim() ? save : undefined}
+          />
+        </Section>
+      </Screen>
+    </>
   );
 }

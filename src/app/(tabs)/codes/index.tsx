@@ -7,6 +7,7 @@ import { setSortOrder, sorted, useAccounts, useSortOrder, type Account } from '@
 import { CodeListRow } from '@/ui/code-list-row';
 import { muted } from '@/ui/look';
 import { Empty } from '@/ui/native';
+import { Tip } from '@/ui/tip';
 
 /**
  * The codes tab: every service with two-step sign-in codes, favorites first, each with its current
@@ -98,6 +99,9 @@ export default function Codes() {
     <>
       {toolbar}
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
+        {!needle && !editing ? (
+          <Tip id="codes" title={t('tips.codes.title')} text={t('tips.codes')} />
+        ) : null}
         {list.length === 0 ? <Text style={styles.none}>{t('codes.noMatch')}</Text> : null}
         {pinned.length > 0 ? (
           <Group title={t('codes.favorites')} accounts={pinned} editing={editing} />

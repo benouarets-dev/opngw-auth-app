@@ -15,6 +15,7 @@ import {
 import { DetailList } from '@/ui/kit';
 import { Empty, Row, Screen, Section, ToggleRow } from '@/ui/native';
 import { toast } from '@/ui/toast';
+import { showInfo } from '@/ui/tip';
 
 /**
  * One connected opngw account (`/connection?origin=…`): whether its sign-in requests come to this
@@ -93,9 +94,21 @@ export default function ConnectionDetail() {
   return (
     <>
       <Stack.Screen options={{ title: connectionTitle(connection) }} />
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon="info.circle"
+          accessibilityLabel={t('info.label')}
+          onPress={() =>
+            showInfo(
+              connectionTitle(connection),
+              connection.pending ? t('info.pending') : t('info.connection')
+            )
+          }
+        />
+      </Stack.Toolbar>
       <Screen>
         {connection.pending ? (
-          <Section footer={t('pairing.hint')}>
+          <Section>
             <Row
               title={t('pairing.title')}
               icon={{ sf: 'checkmark.shield', md: 'verified_user' }}
@@ -106,7 +119,7 @@ export default function ConnectionDetail() {
             />
           </Section>
         ) : null}
-        <Section footer={t('connection.pushHint')}>
+        <Section>
           <ToggleRow
             disabled={connection.pending}
             title={t('connection.push')}

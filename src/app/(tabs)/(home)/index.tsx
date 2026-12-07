@@ -6,6 +6,7 @@ import { t } from '@/lib/i18n';
 import { connectionTitle, useConnections, type Connection } from '@/lib/opngw';
 import { checkPendingOnce } from '@/lib/push';
 import { Empty, Row, Screen, Section } from '@/ui/native';
+import { showInfo } from '@/ui/tip';
 
 /**
  * The sign-in tab (the start screen): the opngw accounts whose sign-ins this device confirms, one
@@ -50,6 +51,11 @@ export default function SignIn() {
   const toolbar = (
     <Stack.Toolbar placement="right">
       <Stack.Toolbar.Button
+        icon="info.circle"
+        accessibilityLabel={t('info.label')}
+        onPress={() => showInfo(t('tab.signIn'), t('info.signIn'))}
+      />
+      <Stack.Toolbar.Button
         icon="plus"
         accessibilityLabel={t('opngw.connect')}
         onPress={() => router.push('/connect')}
@@ -75,7 +81,7 @@ export default function SignIn() {
     <>
       {toolbar}
       <Screen onRefresh={() => loadPending(connections)}>
-        <Section footer={t('home.signInFooter')}>
+        <Section>
           {connections.map((c) => {
             const host = c.origin.replace(/^https?:\/\//, '');
             const waiting = pending[c.origin];

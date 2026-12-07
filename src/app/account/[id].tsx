@@ -22,6 +22,7 @@ import { danger, faint, ink, muted, positive, ringColor, warning } from '@/ui/lo
 import { Monogram } from '@/ui/monogram';
 import { Empty } from '@/ui/native';
 import { Ring } from '@/ui/ring';
+import { showInfo } from '@/ui/tip';
 
 /** The last seconds of a code: orange, then red. */
 const SOON = 5;
@@ -110,6 +111,11 @@ export default function AccountDetail() {
             </Stack.Toolbar.MenuAction>
           ) : null}
           <Stack.Toolbar.MenuAction
+            icon="info.circle"
+            onPress={() => showInfo(title(account), t('info.account'))}>
+            {t('info.label')}
+          </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction
             icon="trash"
             destructive
             onPress={() => confirmDelete(account, () => router.back())}>
@@ -161,7 +167,6 @@ export default function AccountDetail() {
               formatDate(account.added_at)
             )}
           </Text>
-          <Text style={styles.fact}>{t('account.storedHint')}</Text>
         </View>
       </ScrollView>
     </>

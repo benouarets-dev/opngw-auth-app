@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { useState } from 'react';
 import { Alert } from 'react-native';
 
@@ -8,6 +8,7 @@ import { CLOUD_ORIGIN, connect, normalizeOrigin } from '@/lib/opngw';
 import { Field } from '@/ui/form';
 import { Row, Screen, Section } from '@/ui/native';
 import { toast } from '@/ui/toast';
+import { showInfo } from '@/ui/tip';
 
 /**
  * Connects an opngw account for sign-in confirmations. The way to do it is the QR code the console
@@ -54,48 +55,57 @@ export default function Connect() {
   }
 
   return (
-    <Screen>
-      <Section footer={t('connect.scanHint')}>
-        <Row
-          title={t('connect.scan')}
-          icon={{ sf: 'qrcode.viewfinder', md: 'qr_code_scanner' }}
-          onPress={() => router.replace('/scan')}
+    <>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon="info.circle"
+          accessibilityLabel={t('info.label')}
+          onPress={() => showInfo(t('connect.title'), t('info.connect'))}
         />
-      </Section>
-      <Section>
-        <Row
-          title={t('connect.advanced')}
-          icon={
-            advanced
-              ? { sf: 'chevron.down', md: 'expand_more' }
-              : { sf: 'chevron.right', md: 'chevron_right' }
-          }
-          onPress={() => setAdvanced(!advanced)}
-        />
-      </Section>
-      {advanced ? (
-        <>
-          <Section footer={t('connect.hint')}>
-            {own ? (
-              <Field label={t('connect.placeholder')} onChange={setAddress} autoFocus />
-            ) : (
-              <Row title={t('connect.cloud')} icon={{ sf: 'cloud', md: 'cloud' }} />
-            )}
-            <Row
-              title={own ? t('connect.useCloud') : t('connect.ownInstance')}
-              icon={{ sf: 'arrow.left.arrow.right', md: 'swap_horiz' }}
-              onPress={() => setOwn(!own)}
-            />
-          </Section>
-          <Section>
-            <Row
-              title={t('connect.browser')}
-              icon={{ sf: 'person.badge.key', md: 'passkey' }}
-              onPress={busy || (own && !address.trim()) ? undefined : run}
-            />
-          </Section>
-        </>
-      ) : null}
-    </Screen>
+      </Stack.Toolbar>
+      <Screen>
+        <Section>
+          <Row
+            title={t('connect.scan')}
+            icon={{ sf: 'qrcode.viewfinder', md: 'qr_code_scanner' }}
+            onPress={() => router.replace('/scan')}
+          />
+        </Section>
+        <Section>
+          <Row
+            title={t('connect.advanced')}
+            icon={
+              advanced
+                ? { sf: 'chevron.down', md: 'expand_more' }
+                : { sf: 'chevron.right', md: 'chevron_right' }
+            }
+            onPress={() => setAdvanced(!advanced)}
+          />
+        </Section>
+        {advanced ? (
+          <>
+            <Section>
+              {own ? (
+                <Field label={t('connect.placeholder')} onChange={setAddress} autoFocus />
+              ) : (
+                <Row title={t('connect.cloud')} icon={{ sf: 'cloud', md: 'cloud' }} />
+              )}
+              <Row
+                title={own ? t('connect.useCloud') : t('connect.ownInstance')}
+                icon={{ sf: 'arrow.left.arrow.right', md: 'swap_horiz' }}
+                onPress={() => setOwn(!own)}
+              />
+            </Section>
+            <Section>
+              <Row
+                title={t('connect.browser')}
+                icon={{ sf: 'person.badge.key', md: 'passkey' }}
+                onPress={busy || (own && !address.trim()) ? undefined : run}
+              />
+            </Section>
+          </>
+        ) : null}
+      </Screen>
+    </>
   );
 }
