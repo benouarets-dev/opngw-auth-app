@@ -443,18 +443,28 @@ export async function registerApns(connection: Connection): Promise<boolean> {
           })
           .catch(() => undefined)
       : undefined;
-  await api(connection, '/app/push', {
-    method: 'PUT',
-    body: {
-      provider: config.provider,
-      token,
-      environment: apns.environment,
-      bundle_id: apns.bundleId,
-      events: [MFA_EVENT],
-      ...(activity ? { live_activity_token: activity.token } : {}),
-    },
-  });
-  await activity?.commit();
+  const body = {
+    provider: config.provider,
+    token,
+    environment: apns.environment,
+    bundle_id: apns.bundleId,
+    events: [MFA_EVENT],
+  };
+  if (activity) {
+    try {
+      await api(connection, '/app/push', {
+        method: 'PUT',
+        body: { ...body, live_activity_token: activity.token },
+      });
+      await activity.commit();
+      return true;
+    } catch (error) {
+      // A console that does not know Live Activities yet refuses the unknown field (422): the
+      // device is registered without it, so notifications still work.
+      if (!(error instanceof ApiError && error.status === 422)) throw error;
+    }
+  }
+  await api(connection, '/app/push', { method: 'PUT', body });
   return true;
 }
 
