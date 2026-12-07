@@ -74,10 +74,17 @@ export function getChallenge(connection: Connection, id: string): Promise<Challe
   return api<Challenge>(connection, path(id));
 }
 
+/** The account's sign-in requests, newest first, answered ones too (the history). */
+export async function allChallenges(connection: Connection): Promise<Challenge[]> {
+  const list = await api<{ challenges: Challenge[] }>(connection, '/app/mfa/challenges');
+  return list.challenges;
+}
+
 /** Sign-ins of the account waiting for an answer, for when a push did not arrive. */
 export async function pendingChallenges(connection: Connection): Promise<Challenge[]> {
-  const list = await api<{ challenges: Challenge[] }>(connection, '/app/mfa/challenges');
-  return list.challenges.filter((c) => c.status === 'pending');
+  const list = await allChallenges(connection);
+  // Still pending by status but past its time counts as expired.
+  return list.filter((c) => c.status === 'pending' && Date.parse(c.expires_at) > Date.now());
 }
 
 /** Approves with the chosen number; the console denies the sign-in when it is not its number. */
