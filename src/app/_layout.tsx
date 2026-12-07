@@ -2,6 +2,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
 import { useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import '@/lib/push';
 import { t } from '@/lib/i18n';
@@ -34,61 +35,66 @@ export default function RootLayout() {
 
   if (!loaded) return null;
   return (
-    <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
-      {locked ? (
-        <Empty
-          title={t('lock.title')}
-          description={t('lock.hint')}
-          icon={{ sf: 'lock.fill', md: 'lock' }}
-          action={{ label: t('lock.unlock'), onPress: () => void unlock(t('lock.prompt')) }}
-        />
-      ) : (
-        <Stack
-          screenOptions={{
-            headerBackButtonDisplayMode: 'minimal',
-            headerShadowVisible: false,
-          }}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t('app.name') }} />
-          <Stack.Screen name="add" options={{ title: t('add.title'), presentation: 'formSheet' }} />
-          <Stack.Screen
-            name="scan"
-            options={{ title: t('scan.title'), presentation: 'fullScreenModal' }}
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
+        {locked ? (
+          <Empty
+            title={t('lock.title')}
+            description={t('lock.hint')}
+            icon={{ sf: 'lock.fill', md: 'lock' }}
+            action={{ label: t('lock.unlock'), onPress: () => void unlock(t('lock.prompt')) }}
           />
-          <Stack.Screen name="account/[id]" options={{ title: '' }} />
-          <Stack.Screen name="connection" options={{ title: '' }} />
-          <Stack.Screen
-            name="connect"
-            options={{ title: t('connect.title'), presentation: 'formSheet' }}
-          />
-          <Stack.Screen
-            name="challenge"
-            options={{
-              title: t('challenge.title'),
-              presentation: 'formSheet',
-              sheetGrabberVisible: true,
-              sheetAllowedDetents: [1],
-              // Answered with a choice, not by swiping it away.
-              gestureEnabled: false,
-            }}
-          />
-          <Stack.Screen
-            name="link"
-            options={{ title: t('connect.title'), presentation: 'formSheet' }}
-          />
-          <Stack.Screen
-            name="pairing"
-            options={{
-              title: t('pairing.title'),
-              presentation: 'formSheet',
-              sheetGrabberVisible: true,
-              sheetAllowedDetents: [1],
-              gestureEnabled: false,
-            }}
-          />
-          <Stack.Screen name="auth" options={{ headerShown: false }} />
-        </Stack>
-      )}
-      <ToastHost />
-    </ThemeProvider>
+        ) : (
+          <Stack
+            screenOptions={{
+              headerBackButtonDisplayMode: 'minimal',
+              headerShadowVisible: false,
+            }}>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t('app.name') }} />
+            <Stack.Screen
+              name="add"
+              options={{ title: t('add.title'), presentation: 'formSheet' }}
+            />
+            <Stack.Screen
+              name="scan"
+              options={{ title: t('scan.title'), presentation: 'fullScreenModal' }}
+            />
+            <Stack.Screen name="account/[id]" options={{ title: '' }} />
+            <Stack.Screen name="connection" options={{ title: '' }} />
+            <Stack.Screen
+              name="connect"
+              options={{ title: t('connect.title'), presentation: 'formSheet' }}
+            />
+            <Stack.Screen
+              name="challenge"
+              options={{
+                title: t('challenge.title'),
+                presentation: 'formSheet',
+                sheetGrabberVisible: true,
+                sheetAllowedDetents: [1],
+                // Answered with a choice, not by swiping it away.
+                gestureEnabled: false,
+              }}
+            />
+            <Stack.Screen
+              name="link"
+              options={{ title: t('connect.title'), presentation: 'formSheet' }}
+            />
+            <Stack.Screen
+              name="pairing"
+              options={{
+                title: t('pairing.title'),
+                presentation: 'formSheet',
+                sheetGrabberVisible: true,
+                sheetAllowedDetents: [1],
+                gestureEnabled: false,
+              }}
+            />
+            <Stack.Screen name="auth" options={{ headerShown: false }} />
+          </Stack>
+        )}
+        <ToastHost />
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }

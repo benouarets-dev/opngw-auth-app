@@ -18,6 +18,10 @@ const en = {
   'home.noAccountsHint':
     'Connect your opngw account to confirm its sign-ins here, with the number your browser shows and Face ID.',
   'codes.copy': 'Copy code',
+  'codes.copyNext': 'Copy next code',
+  'codes.copiedNext': 'Next code copied',
+  'codes.edit': 'Edit',
+  'codes.done': 'Done',
   'codes.copiedShort': 'Copied',
   'codes.copyHint': 'Copies the code.',
   'codes.details': 'Details',
@@ -34,6 +38,7 @@ const en = {
   'account.unpin': 'Unpin',
   'codes.copied': 'Code copied',
   'account.code': 'One-time password code',
+  'account.tapToCopy': 'Tap the code to copy it',
   'account.remaining': '%s seconds left',
   'account.options': 'Options',
   'alias.title': 'Alias',

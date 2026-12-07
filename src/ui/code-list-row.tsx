@@ -1,35 +1,88 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Link } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { useCode } from '@/lib/codes';
 import { t } from '@/lib/i18n';
 import { groupCode } from '@/lib/otp';
-import { markUsed, subtitle, title, type Account } from '@/lib/vault';
+import {
+  deleteAccount,
+  markUsed,
+  moveAccount,
+  setAlias,
+  setPinned,
+  subtitle,
+  title,
+  type Account,
+} from '@/lib/vault';
 
 import { SymbolIcon } from './kit/internal/symbol';
-import { danger, ink, muted, positive, ringColor, tint, warning } from './look';
+import { danger, ink, muted, positive, ringColor, warning } from './look';
 import { Monogram } from './monogram';
 import { Ring } from './ring';
+import { toast } from './toast';
 
 /** The last seconds of a code: the ring turns orange, then red. */
 const SOON = 5;
 const LAST = 2;
 
+/** Asks for the account's alias (empty brings back the original name). */
+export function editAlias(account: Account) {
+  Alert.prompt(
+    t('alias.title'),
+    t('alias.hint'),
+    (alias) => {
+      if (alias !== undefined) void setAlias(account.id, alias);
+    },
+    'plain-text',
+    account.alias ?? ''
+  );
+}
+
+/** Removes the account after a confirmation that says what is lost. */
+export function confirmDelete(account: Account, after?: () => void) {
+  Alert.alert(t('account.deleteConfirm', title(account)), t('account.deleteHint'), [
+    { text: t('common.cancel'), style: 'cancel' },
+    {
+      text: t('account.delete'),
+      style: 'destructive',
+      onPress: async () => {
+        await deleteAccount(account.id);
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        after?.();
+      },
+    },
+  ]);
+}
+
 /**
- * One account in the codes list: icon, name and account on top, the current code large below it
- * and a ring that empties until the code changes. A tap copies the code (said in the row); the info
- * button or a long press opens the account.
+ * One account in the codes list. A tap copies the code (said in the row). Touch and hold: a menu
+ * with a preview of the account (copy, copy the next code, alias, favorite, remove), the preview
+ * opens it with a zoom. Swipe right: favorite. Swipe left: alias and remove. In edit mode the row
+ * shows arrows to move it instead.
  */
-export function CodeListRow({ account }: { account: Account }) {
+export function CodeListRow({
+  account,
+  editing = false,
+  first = false,
+  last: lastRow = false,
+}: {
+  account: Account;
+  editing?: boolean;
+  first?: boolean;
+  last?: boolean;
+}) {
   const current = useCode(account);
   const [copied, setCopied] = useState(false);
+  const swipe = useRef<SwipeableMethods>(null);
   const name = title(account);
   const below = subtitle(account);
   const soon = current !== null && current.remaining <= SOON;
   const last = current !== null && current.remaining <= LAST;
+  const href = { pathname: '/account/[id]', params: { id: account.id } } as const;
 
   useEffect(() => {
     if (!copied) return;
@@ -37,115 +90,208 @@ export function CodeListRow({ account }: { account: Account }) {
     return () => clearTimeout(timer);
   }, [copied]);
 
-  async function copy() {
-    if (!current) return;
-    await Clipboard.setStringAsync(current.code);
+  async function copy(code: string | undefined, said = true) {
+    if (!code) return;
+    await Clipboard.setStringAsync(code);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setCopied(true);
+    if (said) setCopied(true);
     void markUsed(account.id);
   }
 
-  const details = () => router.push({ pathname: '/account/[id]', params: { id: account.id } });
+  function togglePin() {
+    void Haptics.selectionAsync();
+    void setPinned(account.id, !account.pinned);
+    swipe.current?.close();
+  }
 
-  return (
-    <Pressable
-      onPress={copy}
-      onLongPress={details}
-      accessibilityRole="button"
-      accessibilityLabel={[
-        name,
-        below,
-        current
-          ? t('codes.spoken', current.code.split('').join(' '), String(current.remaining))
-          : undefined,
-      ]
-        .filter(Boolean)
-        .join(', ')}
-      accessibilityHint={t('codes.copyHint')}
-      accessibilityActions={[{ name: 'details', label: t('codes.details') }]}
-      onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === 'details') details();
-      }}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <Monogram name={name} />
+  const content = (
+    <View style={styles.row}>
+      <Monogram name={name} size={44} />
       <View style={styles.body}>
-        <View style={styles.head}>
-          <View style={styles.names}>
-            <Text style={styles.name} numberOfLines={2}>
-              {name}
-              {account.pinned ? '  ' : ''}
-              {account.pinned ? (
-                <Text style={styles.pin} accessibilityLabel={t('codes.pinned')}>
-                  ★
-                </Text>
-              ) : null}
-            </Text>
-            {below ? (
-              <Text style={styles.account} numberOfLines={2}>
-                {below}
-              </Text>
-            ) : null}
-          </View>
+        <Text style={styles.name} numberOfLines={2}>
+          {name}
+          {account.pinned ? <Text style={styles.pin}>{'  ★'}</Text> : null}
+        </Text>
+        {below ? (
+          <Text style={styles.account} numberOfLines={2}>
+            {below}
+          </Text>
+        ) : null}
+        <Text
+          style={[styles.code, { color: last ? danger : soon ? warning : ink }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}>
+          {current ? groupCode(current.code) : '··· ···'}
+        </Text>
+      </View>
+      {editing ? (
+        <View style={styles.move}>
           <Pressable
-            onPress={details}
-            hitSlop={10}
+            onPress={() => void moveAccount(account.id, -1)}
+            disabled={first}
+            hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel={t('codes.details')}>
-            <SymbolIcon icon={{ sf: 'info.circle', md: 'info' }} size={22} color={tint} />
+            accessibilityLabel={t('account.moveUp')}>
+            <SymbolIcon
+              icon={{ sf: 'chevron.up', md: 'keyboard_arrow_up' }}
+              size={22}
+              color={first ? muted : ink}
+            />
+          </Pressable>
+          <Pressable
+            onPress={() => void moveAccount(account.id, 1)}
+            disabled={lastRow}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t('account.moveDown')}>
+            <SymbolIcon
+              icon={{ sf: 'chevron.down', md: 'keyboard_arrow_down' }}
+              size={22}
+              color={lastRow ? muted : ink}
+            />
           </Pressable>
         </View>
-        <View style={styles.codeLine}>
-          <Text
-            style={[styles.code, { color: last ? danger : soon ? warning : ink }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.6}>
-            {current ? groupCode(current.code) : '··· ···'}
-          </Text>
-          {copied ? (
-            <View style={styles.copied}>
-              <SymbolIcon
-                icon={{ sf: 'checkmark.circle.fill', md: 'check_circle' }}
-                size={18}
-                color={positive}
-              />
-              <Text style={[styles.copiedText, { color: positive }]}>{t('codes.copiedShort')}</Text>
-            </View>
-          ) : current ? (
-            <Ring
-              period={current.period}
-              counter={current.counter}
-              color={last ? ringColor.last : soon ? ringColor.soon : ringColor.normal}
-            />
-          ) : null}
+      ) : copied ? (
+        <SymbolIcon
+          icon={{ sf: 'checkmark.circle.fill', md: 'check_circle' }}
+          size={28}
+          color={positive}
+        />
+      ) : current ? (
+        <Ring
+          period={current.period}
+          counter={current.counter}
+          color={last ? ringColor.last : soon ? ringColor.soon : ringColor.normal}
+        />
+      ) : null}
+    </View>
+  );
+
+  if (editing) return content;
+
+  return (
+    <Swipeable
+      ref={swipe}
+      friction={1.6}
+      leftThreshold={60}
+      rightThreshold={60}
+      overshootLeft={false}
+      overshootRight={false}
+      renderLeftActions={() => (
+        <Pressable
+          onPress={togglePin}
+          accessibilityLabel={account.pinned ? t('account.unpin') : t('account.pin')}
+          style={[styles.action, { backgroundColor: '#FF9F0A' }]}>
+          <SymbolIcon
+            icon={
+              account.pinned
+                ? { sf: 'star.slash.fill', md: 'star' }
+                : { sf: 'star.fill', md: 'star' }
+            }
+            size={22}
+            color="white"
+          />
+        </Pressable>
+      )}
+      renderRightActions={() => (
+        <View style={styles.actions}>
+          <Pressable
+            onPress={() => {
+              swipe.current?.close();
+              editAlias(account);
+            }}
+            accessibilityLabel={t('alias.set')}
+            style={[styles.action, { backgroundColor: '#8E8E93' }]}>
+            <SymbolIcon icon={{ sf: 'pencil', md: 'edit' }} size={22} color="white" />
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              swipe.current?.close();
+              confirmDelete(account);
+            }}
+            accessibilityLabel={t('account.delete')}
+            style={[styles.action, { backgroundColor: '#FF3B30' }]}>
+            <SymbolIcon icon={{ sf: 'trash.fill', md: 'delete' }} size={22} color="white" />
+          </Pressable>
         </View>
-      </View>
-    </Pressable>
+      )}>
+      <Link
+        href={href}
+        asChild
+        onPress={(event) => {
+          // A tap copies; the account opens from the menu's preview or "Details".
+          event.preventDefault();
+          void copy(current?.code);
+        }}>
+        <Link.Trigger withAppleZoom>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={[
+              name,
+              below,
+              current
+                ? t('codes.spoken', current.code.split('').join(' '), String(current.remaining))
+                : undefined,
+            ]
+              .filter(Boolean)
+              .join(', ')}
+            accessibilityHint={t('codes.copyHint')}
+            style={({ pressed }) => pressed && styles.pressed}>
+            {content}
+          </Pressable>
+        </Link.Trigger>
+        <Link.Preview />
+        <Link.Menu>
+          <Link.MenuAction
+            icon="doc.on.doc"
+            onPress={() => void copy(current?.code, false).then(() => toast(t('codes.copied')))}>
+            {t('codes.copy')}
+          </Link.MenuAction>
+          <Link.MenuAction
+            icon="forward"
+            onPress={() =>
+              void copy(current?.following, false).then(() => toast(t('codes.copiedNext')))
+            }>
+            {t('codes.copyNext')}
+          </Link.MenuAction>
+          <Link.MenuAction icon={account.pinned ? 'star.slash' : 'star'} onPress={togglePin}>
+            {account.pinned ? t('account.unpin') : t('account.pin')}
+          </Link.MenuAction>
+          <Link.MenuAction icon="pencil" onPress={() => editAlias(account)}>
+            {account.alias ? t('alias.change') : t('alias.set')}
+          </Link.MenuAction>
+          <Link.MenuAction icon="trash" destructive onPress={() => confirmDelete(account)}>
+            {t('account.delete')}
+          </Link.MenuAction>
+        </Link.Menu>
+      </Link>
+    </Swipeable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingVertical: 14 },
-  pressed: { opacity: 0.55 },
-  body: { flex: 1, gap: 6 },
-  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  names: { flex: 1 },
-  name: { fontSize: 17, fontWeight: '600', color: ink },
-  pin: { fontSize: 13, color: warning },
-  account: { fontSize: 15, color: muted, marginTop: 1 },
-  codeLine: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
+    gap: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
   },
+  pressed: { opacity: 0.55 },
+  body: { flex: 1 },
+  name: { fontSize: 17, fontWeight: '600', color: ink },
+  pin: { fontSize: 13, color: warning },
+  account: { fontSize: 14, color: muted, marginTop: 1 },
   code: {
-    flexShrink: 1,
-    fontSize: 32,
-    fontWeight: '600',
-    letterSpacing: 1.5,
+    fontSize: 34,
+    fontWeight: '500',
+    letterSpacing: 2,
     fontVariant: ['tabular-nums'],
+    marginTop: 6,
+    color: ink,
   },
-  copied: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  copiedText: { fontSize: 15, fontWeight: '600' },
+  move: { gap: 14, paddingLeft: 8 },
+  actions: { flexDirection: 'row' },
+  action: { width: 76, alignItems: 'center', justifyContent: 'center' },
 });

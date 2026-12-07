@@ -160,7 +160,7 @@ createServer(async (req, res) => {
     return send(res, 401, { error: 'unauthenticated', message: 'No session' });
 
   // A pending session reaches only /me and the pairing (stage 1c).
-  if (path === '/api/v1/app/pairing') {
+  if (req.method === 'GET' && path === '/api/v1/app/pairing') {
     const pending = session.status === 'pending';
     return send(res, 200, {
       id: session.id,
@@ -171,6 +171,14 @@ createServer(async (req, res) => {
       numbers: pending ? session.numbers : [],
       expires_at: pending ? new Date(session.expires).toISOString() : null,
     });
+  }
+  if (req.method === 'DELETE' && path === '/api/v1/app/pairing') {
+    if (session.status !== 'pending') {
+      return send(res, 409, { error: 'pairing_active', message: 'This device is already active.' });
+    }
+    sessions.delete(token);
+    console.log('Pairing cancelled in the app');
+    return send(res, 204);
   }
   if (req.method === 'POST' && path === '/api/v1/app/pairing/confirm') {
     // An already confirmed device gets 'active' again.

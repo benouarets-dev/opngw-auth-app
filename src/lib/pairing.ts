@@ -43,3 +43,8 @@ export function confirmPairing(
     body: { number },
   });
 }
+
+/** Cancels a pending pairing: the console revokes the session (409 once it is active). */
+export async function cancelPairing(connection: Connection): Promise<void> {
+  await api<void>(connection, '/app/pairing', { method: 'DELETE' }).catch(() => undefined);
+}

@@ -52,6 +52,8 @@ export interface CurrentCode {
   code: string;
   /** The following code, only in the last NEXT_WINDOW seconds. */
   next: string | null;
+  /** The following code at any time (for copying it ahead). */
+  following: string;
   remaining: number;
   period: number;
   /** Which time window the code belongs to; changes when the code does. */
@@ -85,6 +87,7 @@ export function useCode(params: OtpParams): CurrentCode | null {
   return {
     code: made.code,
     next: remaining <= NEXT_WINDOW ? made.next : null,
+    following: made.next,
     remaining,
     period: params.period,
     counter,

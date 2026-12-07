@@ -13,7 +13,7 @@ import {
   getConnection,
   type PushResult,
 } from '@/lib/opngw';
-import { confirmPairing, getPairing, type Pairing } from '@/lib/pairing';
+import { cancelPairing, confirmPairing, getPairing, type Pairing } from '@/lib/pairing';
 import { clock, useSecondsLeft } from '@/ui/challenge-view';
 import { Button, Gauge } from '@/ui/kit';
 import { ink, muted } from '@/ui/look';
@@ -186,6 +186,8 @@ export default function PairingScreen() {
                 text: t('pairing.cancel'),
                 style: 'destructive',
                 onPress: async () => {
+                  // Revoked at the console when it can be; forgotten here in any case.
+                  await cancelPairing(connection);
                   await forget(connection.origin);
                   close();
                 },

@@ -1,21 +1,23 @@
 import { Stack, router } from 'expo-router';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '@/lib/i18n';
 import { setSortOrder, sorted, useAccounts, useSortOrder, type Account } from '@/lib/vault';
 import { CodeListRow } from '@/ui/code-list-row';
-import { group, muted, separator } from '@/ui/look';
+import { muted } from '@/ui/look';
 import { Empty } from '@/ui/native';
 
 /**
- * The codes tab: every service with two-step sign-in codes, pinned ones first, each with its
- * current code and a ring for the time left. A tap copies a code; its info button opens it.
+ * The codes tab: every service with two-step sign-in codes, favorites first, each with its current
+ * code and a ring for the time left. Quiet on purpose: no cards, no lines, one accent colour. A tap
+ * copies, touch and hold opens a menu with a preview, swipes pin or remove, Edit reorders.
  */
 export default function Codes() {
   const all = useAccounts();
   const order = useSortOrder();
   const [filter, setFilter] = useState('');
+  const [editing, setEditing] = useState(false);
   const needle = filter.trim().toLowerCase();
   const list = sorted(
     needle
@@ -34,8 +36,20 @@ export default function Codes() {
           onChangeText={(e) => setFilter(e.nativeEvent.text)}
         />
       ) : null}
+      {all.length > 1 ? (
+        <Stack.Toolbar placement="left">
+          <Stack.Toolbar.Button
+            onPress={() => {
+              // Reordering is by hand, so the list shows that order while editing.
+              if (!editing) void setSortOrder('manual');
+              setEditing(!editing);
+            }}>
+            {editing ? t('codes.done') : t('codes.edit')}
+          </Stack.Toolbar.Button>
+        </Stack.Toolbar>
+      ) : null}
       <Stack.Toolbar placement="right">
-        {all.length > 1 ? (
+        {all.length > 1 && !editing ? (
           <Stack.Toolbar.Menu icon="arrow.up.arrow.down" title={t('codes.sortBy')}>
             <Stack.Toolbar.MenuAction
               isOn={order === 'manual'}
@@ -85,52 +99,61 @@ export default function Codes() {
       {toolbar}
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.page}>
         {list.length === 0 ? <Text style={styles.none}>{t('codes.noMatch')}</Text> : null}
-        {pinned.length > 0 ? <Group title={t('codes.favorites')} accounts={pinned} /> : null}
+        {pinned.length > 0 ? (
+          <Group title={t('codes.favorites')} accounts={pinned} editing={editing} />
+        ) : null}
         {others.length > 0 ? (
-          <Group title={pinned.length > 0 ? t('codes.all') : undefined} accounts={others} />
+          <Group
+            title={pinned.length > 0 ? t('codes.all') : undefined}
+            accounts={others}
+            editing={editing}
+          />
         ) : null}
       </ScrollView>
     </>
   );
 }
 
-/** An inset grouped section, like the system's settings lists. */
-function Group({ title, accounts }: { title?: string; accounts: Account[] }) {
+/** A section without frame or lines: a small heading and the rows on the screen's background. */
+function Group({
+  title,
+  accounts,
+  editing,
+}: {
+  title?: string;
+  accounts: Account[];
+  editing: boolean;
+}) {
   return (
-    <View style={styles.section}>
+    <View>
       {title ? (
         <Text style={styles.heading} accessibilityRole="header">
           {title}
         </Text>
       ) : null}
-      <View style={styles.group}>
-        {accounts.map((account, index) => (
-          <Fragment key={account.id}>
-            {index > 0 ? <View style={styles.separator} /> : null}
-            <CodeListRow account={account} />
-          </Fragment>
-        ))}
-      </View>
+      {accounts.map((account, index) => (
+        <CodeListRow
+          key={account.id}
+          account={account}
+          editing={editing}
+          first={index === 0}
+          last={index === accounts.length - 1}
+        />
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32, gap: 24 },
-  section: { gap: 8 },
+  page: { paddingTop: 4, paddingBottom: 40, gap: 20 },
   heading: {
     fontSize: 13,
     fontWeight: '600',
     color: muted,
     textTransform: 'uppercase',
-    marginLeft: 16,
+    letterSpacing: 0.6,
+    marginLeft: 20,
+    marginBottom: 2,
   },
-  group: {
-    backgroundColor: group,
-    borderRadius: 14,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-  },
-  separator: { height: StyleSheet.hairlineWidth, backgroundColor: separator, marginLeft: 70 },
   none: { fontSize: 15, color: muted, textAlign: 'center', marginTop: 24 },
 });

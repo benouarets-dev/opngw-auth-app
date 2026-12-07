@@ -81,7 +81,12 @@ GET <api>/api/v1/app/pairing
 POST <api>/api/v1/app/pairing/confirm { "number": 42 }
 → 200 { "status": "active" | "rejected" | "expired" }   (an already confirmed device gets "active")
 → 404 no_pairing · 400 bad_request · 401 after rejected or expired
+
+DELETE <api>/api/v1/app/pairing   (Cancel in the pairing sheet)
+→ 204 the pending session is revoked · 409 pairing_active
 ```
+
+Cancel calls it and forgets the connection on the device whatever the answer.
 
 Only an `active` session registers for pushes. `surface: "cli"` means the pairing came from
 `opngw app connect`. The mock (`scripts/mock-console.mjs`) answers exactly like this.
