@@ -52,11 +52,11 @@ export interface OpngwConfiguration {
   console: string;
   platform: string | null;
   /**
-   * The management API, always with its path: the configuration sends the API's origin
-   * (`https://app.example.com`), which means the API under `/api/v1` there.
+   * The management API with its path. The configuration sends its base (ADR-0163:
+   * `https://app.example.com`, without `/api/v1`); this is that base plus `/api/v1`.
    */
   api: string;
-  /** The registry's host (`registry.example.com`); the app does not use it. */
+  /** The registry's host (`registry.example.com`) or null; the app does not use it. */
   registry: string | null;
   push: { provider: 'apns' | 'relay' | 'none'; relay_url: string | null };
 }
@@ -80,9 +80,9 @@ export function parseConfiguration(
     if (typeof field !== 'string' || !trustedOrigin(field, development)) return undefined;
     return field.replace(/\/+$/, '');
   };
-  const given = address(v.api, true);
-  const api =
-    given && new URL(given).pathname.replace(/\/+$/, '') === '' ? `${given}/api/v1` : given;
+  // `api` is the base of the API (ADR-0163); the API itself is always under /api/v1 there.
+  const base = address(v.api, true);
+  const api = base ? `${base}/api/v1` : base;
   const platform = address(v.platform, false);
   // The registry is a host name, not a URL, and only shown, never fetched from.
   const registry =

@@ -33,8 +33,8 @@ Nobody types an address into the apps. Each console publishes its configuration:
 
 ```http
 GET https://<console>/.well-known/opngw-configuration   (public)
-→ { "version": 1, "console": "https://<console>", "platform": "…" | null, "api": "https://<console>/api/v1",
-    "registry": "…" | null, "push": { "provider": "apns" | "relay" | "none", "relay_url": "…" | null } }
+→ { "version": 1, "console": "https://<console>", "platform": "…" | null, "api": "https://<console>",
+    "registry": "<host>" | null, "push": { "provider": "apns" | "relay" | "none", "relay_url": "…" | null } }
 ```
 
 Under Settings › Sign-in & security › Mobile apps, the console shows a QR code with a one-time link (valid for 5 minutes). The
@@ -56,7 +56,9 @@ other app (not used up) · 400 without client
 If both apps claimed the same path, iOS would open only one of them. That is why there are two
 paths, and two QR codes in the console. The console stores the client with the code
 (`OPNGW_APPLE_APP_IDS` lists both app IDs), and the session carries it. The configuration must name exactly the origin it was
-loaded from as `console`, and every address in it must be https. A development build also accepts
+loaded from as `console`, and every address in it must be https. `api` is the base of the API
+without `/api/v1` (ADR-0163): clients always append `/api/v1`. `registry` is a bare host or
+null. A development build also accepts
 http on the local network (`scripts/mock-console.mjs`). The app asks before it connects, because
 a link can come from anywhere. Signing in through the browser (`/app/authorize`) stays under
 Advanced.

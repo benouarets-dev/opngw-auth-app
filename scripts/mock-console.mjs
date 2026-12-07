@@ -92,7 +92,7 @@ createServer(async (req, res) => {
       version: 1,
       console: ORIGIN,
       platform: null,
-      api: `${ORIGIN}/api/v1`,
+      api: ORIGIN,
       registry: null,
       push: { provider: 'none', relay_url: null },
     });

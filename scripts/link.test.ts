@@ -48,7 +48,7 @@ test('configuration', () => {
     version: 1,
     console: origin,
     platform: 'https://platform.example.com',
-    api: 'https://app.example.com/api/v1/',
+    api: 'https://app.example.com/',
     registry: null,
     push: { provider: 'relay', relay_url: 'https://apn.opngw.com' },
   };
@@ -59,7 +59,7 @@ test('configuration', () => {
   });
   // Another console than the one the link came from.
   assert.equal(parseConfiguration({ ...good, console: 'https://evil.example.com' }, origin), null);
-  assert.equal(parseConfiguration({ ...good, api: 'http://app.example.com/api/v1' }, origin), null);
+  assert.equal(parseConfiguration({ ...good, api: 'http://app.example.com' }, origin), null);
   assert.equal(parseConfiguration({ ...good, version: 2 }, origin), null);
   assert.equal(
     parseConfiguration({ ...good, push: { provider: 'relay', relay_url: null } }, origin),
