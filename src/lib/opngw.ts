@@ -347,6 +347,8 @@ export type PushResult = 'ok' | 'denied' | 'unavailable';
 interface PushConfig {
   provider: 'apns' | 'relay' | 'none';
   relay_url: string | null;
+  /** The control plane's relay installation, sent along so the relay knows whose device it is. */
+  installation?: string | null;
   bundle_id: string;
   events: string[];
 }
@@ -368,27 +370,35 @@ async function pushConfig(connection: Connection): Promise<PushConfig | null> {
  */
 async function registerApns(connection: Connection): Promise<boolean> {
   if (!OpngwPush || !Device.isDevice) return false;
-  // The public configuration first; `/app/push/config` for consoles without it.
-  const config =
-    (await discover(connection.origin).catch(() => null))?.push ?? (await pushConfig(connection));
+  // The console's own push configuration: it names the relay installation too.
+  const config = await pushConfig(connection);
   if (!config || config.provider === 'none') return false;
   const apns = await OpngwPush.registerAsync();
   let token = apns.token;
   if (config.provider === 'relay') {
-    if (!config.relay_url?.startsWith('https://')) return false;
-    const response = await fetch(`${config.relay_url.replace(/\/+$/, '')}/v1/devices`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({
-        token: apns.token,
-        environment: apns.environment,
-        topic: apns.bundleId,
-      }),
-    });
-    if (!response.ok) {
-      throw new ApiError(response.status, 'relay', `Push relay: HTTP ${response.status}`);
+    // Only with an https relay and the installation it should file the device under.
+    if (!config.relay_url?.startsWith('https://') || !config.installation) return false;
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 10_000);
+    try {
+      const response = await fetch(`${config.relay_url.replace(/\/+$/, '')}/v1/devices`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({
+          token: apns.token,
+          environment: apns.environment,
+          topic: apns.bundleId,
+          installation: config.installation,
+        }),
+        signal: abort.signal,
+      });
+      if (!response.ok) {
+        throw new ApiError(response.status, 'relay', `Push relay: HTTP ${response.status}`);
+      }
+      token = ((await response.json()) as { relay_token: string }).relay_token;
+    } finally {
+      clearTimeout(timer);
     }
-    token = ((await response.json()) as { relay_token: string }).relay_token;
   }
   await api(connection, '/app/push', {
     method: 'PUT',
