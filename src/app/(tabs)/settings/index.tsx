@@ -42,6 +42,7 @@ export default function Settings() {
       <Screen>
         <Section title={t('settings.security')}>
           <ToggleRow
+            icon={{ sf: 'faceid', md: 'fingerprint' }}
             title={t('lock.toggle')}
             value={lock}
             disabled={!biometrics}
@@ -56,6 +57,7 @@ export default function Settings() {
               .map((c) => (
                 <ToggleRow
                   key={c.origin}
+                  icon={{ sf: 'bell.badge', md: 'notifications' }}
                   title={connectionTitle(c)}
                   value={c.push}
                   onChange={(on) => void togglePush(c, on)}

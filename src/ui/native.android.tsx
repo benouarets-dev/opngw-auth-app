@@ -126,9 +126,15 @@ export function Row({
   );
 }
 
-export function ToggleRow({ title, value, onChange, disabled }: ToggleRowProps) {
+export function ToggleRow({ title, value, onChange, disabled, icon }: ToggleRowProps) {
   return (
-    <ListRow title={title} switchValue={value} onSwitchChange={onChange} disabled={disabled} />
+    <ListRow
+      title={title}
+      icon={icon ? { sf: icon.sf, md: icon.md } : undefined}
+      switchValue={value}
+      onSwitchChange={onChange}
+      disabled={disabled}
+    />
   );
 }
 

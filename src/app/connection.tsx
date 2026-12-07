@@ -121,6 +121,7 @@ export default function ConnectionDetail() {
         ) : null}
         <Section>
           <ToggleRow
+            icon={{ sf: 'bell.badge', md: 'notifications' }}
             disabled={connection.pending}
             title={t('connection.push')}
             value={connection.push}

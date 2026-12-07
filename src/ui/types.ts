@@ -58,6 +58,8 @@ export interface ToggleRowProps {
   value: boolean;
   onChange: (value: boolean) => void;
   disabled?: boolean;
+  /** A leading symbol, like the other rows of its section. */
+  icon?: Icon;
 }
 
 export interface Stat {
