@@ -28,16 +28,6 @@ export default function Settings() {
         />
       </Stack.Toolbar>
       <Screen>
-        <Section title={t('settings.security')}>
-          <ToggleRow
-            icon={{ sf: 'faceid', md: 'fingerprint' }}
-            title={t('lock.toggle')}
-            value={lock}
-            disabled={!biometrics}
-            onChange={(on) => void setLockEnabled(on, t('lock.prompt'))}
-          />
-        </Section>
-
         <Section title={t('opngw.title')}>
           {connections.map((connection) => (
             <Row
@@ -56,6 +46,16 @@ export default function Settings() {
             title={t('opngw.connect')}
             icon={{ sf: 'plus.circle', md: 'add_circle' }}
             onPress={() => router.push('/connect')}
+          />
+        </Section>
+
+        <Section title={t('settings.security')}>
+          <ToggleRow
+            icon={{ sf: 'faceid', md: 'fingerprint' }}
+            title={t('lock.toggle')}
+            value={lock}
+            disabled={!biometrics}
+            onChange={(on) => void setLockEnabled(on, t('lock.prompt'))}
           />
         </Section>
 
