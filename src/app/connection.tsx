@@ -127,13 +127,13 @@ export default function ConnectionDetail() {
             value={connection.push}
             onChange={(on) => void togglePush(connection, on)}
           />
+        </Section>
+        <Section>
           <Row
             title={t('connection.check')}
             icon={{ sf: 'arrow.clockwise', md: 'refresh' }}
             onPress={checking ? undefined : () => void check(connection)}
           />
-        </Section>
-        <Section>
           <Row
             title={connection.alias ? t('alias.change') : t('alias.set')}
             value={connection.alias}
