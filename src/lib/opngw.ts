@@ -239,14 +239,37 @@ export async function connect(origin: string): Promise<ConnectResult> {
 
 /**
  * The console's public configuration (`/.well-known/opngw-configuration`): its API and how it
- * delivers pushes. Null when the console does not publish one (yet) or it does not check out.
+ * delivers pushes, or why it could not be used, in words for the person.
  */
+export async function discoverOrWhy(
+  origin: string
+): Promise<{ ok: true; config: OpngwConfiguration } | { ok: false; why: string }> {
+  let response: Response;
+  try {
+    response = await fetch(`${origin}/.well-known/opngw-configuration`, {
+      headers: { accept: 'application/json' },
+    });
+  } catch (error) {
+    // TLS (an untrusted certificate), DNS, no network: the system's own words.
+    return {
+      ok: false,
+      why: t('connect.unreachable', error instanceof Error ? error.message : String(error)),
+    };
+  }
+  if (!response.ok) return { ok: false, why: t('connect.httpStatus', String(response.status)) };
+  const body = (await response.json().catch(() => null)) as { console?: unknown } | null;
+  const config = parseConfiguration(body, origin, __DEV__);
+  if (config) return { ok: true, config };
+  if (body && typeof body.console === 'string' && body.console !== origin) {
+    return { ok: false, why: t('connect.otherConsole', body.console, origin) };
+  }
+  return { ok: false, why: t('connect.noConfiguration') };
+}
+
+/** The console's public configuration, or null when it cannot be used. */
 export async function discover(origin: string): Promise<OpngwConfiguration | null> {
-  const response = await fetch(`${origin}/.well-known/opngw-configuration`, {
-    headers: { accept: 'application/json' },
-  });
-  if (!response.ok) return null;
-  return parseConfiguration(await response.json().catch(() => null), origin, __DEV__);
+  const result = await discoverOrWhy(origin);
+  return result.ok ? result.config : null;
 }
 
 /**
@@ -255,18 +278,28 @@ export async function discover(origin: string): Promise<OpngwConfiguration | nul
  * browser sign-in but without typing an address. Registers for sign-in pushes afterwards.
  */
 export async function connectWithCode(origin: string, code: string): Promise<ConnectResult> {
-  const config = await discover(origin).catch(() => null);
-  if (!config) return { ok: false, reason: 'failed', message: t('connect.noConfiguration') };
-  const response = await fetch(`${config.api}/app/connect`, {
-    method: 'POST',
-    headers: { accept: 'application/json', 'content-type': 'application/json' },
-    body: JSON.stringify({
-      code,
-      device_name: `${t('app.name')} · ${Device.deviceName ?? Device.modelName ?? 'iPhone'}`,
-      // The console made the code for one app; another app's code is refused (409).
-      client: 'authenticator',
-    }),
-  });
+  const found = await discoverOrWhy(origin);
+  if (!found.ok) return { ok: false, reason: 'failed', message: found.why };
+  const config = found.config;
+  let response: Response;
+  try {
+    response = await fetch(`${config.api}/app/connect`, {
+      method: 'POST',
+      headers: { accept: 'application/json', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        code,
+        device_name: `${t('app.name')} · ${Device.deviceName ?? Device.modelName ?? 'iPhone'}`,
+        // The console made the code for one app; another app's code is refused (409).
+        client: 'authenticator',
+      }),
+    });
+  } catch (error) {
+    return {
+      ok: false,
+      reason: 'failed',
+      message: t('connect.unreachable', error instanceof Error ? error.message : String(error)),
+    };
+  }
   if (response.status === 409) return { ok: false, reason: 'failed', message: t('link.otherApp') };
   if (!response.ok) {
     const error = await toError(response);

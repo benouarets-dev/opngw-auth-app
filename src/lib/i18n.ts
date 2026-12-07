@@ -141,7 +141,12 @@ const en = {
     'In your opngw console, open Settings › Sign-in & security › Mobile apps › Connect Authenticator and scan the code it shows. The Camera app works too.',
   'connect.advanced': 'Advanced',
   'connect.browser': 'Sign in with the browser',
-  'connect.noConfiguration': 'This console does not publish its configuration.',
+  'connect.noConfiguration':
+    'The console answered, but its configuration is not valid for this app.',
+  'connect.unreachable':
+    'The console cannot be reached: %s. Check the network, and that the iPhone trusts the console’s certificate.',
+  'connect.httpStatus': 'The console answered with HTTP %s instead of its configuration.',
+  'connect.otherConsole': 'The configuration names another console (%s) than the code (%s).',
 
   'link.invalid': 'This connect code is not valid',
   'link.ask': 'Connect %s?',

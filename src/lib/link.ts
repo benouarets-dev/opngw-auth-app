@@ -52,8 +52,8 @@ export interface OpngwConfiguration {
   console: string;
   platform: string | null;
   /**
-   * The management API, e.g. `https://app.example.com/api/v1`. A bare origin (as TST sends it)
-   * means the API under `/api/v1` there.
+   * The management API, always with its path: the configuration sends the API's origin
+   * (`https://app.example.com`), which means the API under `/api/v1` there.
    */
   api: string;
   /** The registry's host (`registry.example.com`); the app does not use it. */
