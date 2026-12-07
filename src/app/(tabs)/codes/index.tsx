@@ -4,15 +4,17 @@ import { useState } from 'react';
 import { t } from '@/lib/i18n';
 import { setSortOrder, sorted, useAccounts, useSortOrder } from '@/lib/vault';
 import { CodeListRow } from '@/ui/code-list-row';
+import { ConnectionRow, useConnectionsWithRequests } from '@/ui/connection-row';
 import { Empty, Row, Screen, Section } from '@/ui/native';
 import { showInfo } from '@/ui/tip';
 
 /**
- * The sign-in codes tab: every service with two-step sign-in codes, in the same native list as the
- * opngw accounts on Home, favorites first. A tap copies a code; touch and hold or swipe for more.
+ * The sign-in tab: the opngw accounts in a section of their own, then every service with two-step
+ * sign-in codes, favorites first. A tap copies a code; touch and hold or swipe for more.
  */
 export default function Codes() {
   const all = useAccounts();
+  const { connections, pending, refresh } = useConnectionsWithRequests();
   const order = useSortOrder();
   const [filter, setFilter] = useState('');
   const needle = filter.trim().toLowerCase();
@@ -70,7 +72,7 @@ export default function Codes() {
     </>
   );
 
-  if (all.length === 0) {
+  if (all.length === 0 && connections.length === 0) {
     return (
       <>
         {toolbar}
@@ -87,8 +89,15 @@ export default function Codes() {
   return (
     <>
       {toolbar}
-      <Screen>
-        {list.length === 0 ? (
+      <Screen onRefresh={connections.length > 0 ? refresh : undefined}>
+        {connections.length > 0 && !needle ? (
+          <Section title={t('home.opngw')}>
+            {connections.map((c) => (
+              <ConnectionRow key={c.origin} connection={c} waiting={pending[c.origin] ?? null} />
+            ))}
+          </Section>
+        ) : null}
+        {list.length === 0 && all.length > 0 ? (
           <Section>
             <Row title={t('codes.noMatch')} />
           </Section>
@@ -106,7 +115,7 @@ export default function Codes() {
           </Section>
         ) : null}
         {others.length > 0 ? (
-          <Section title={pinned.length > 0 ? t('codes.all') : undefined}>
+          <Section title={pinned.length > 0 || connections.length > 0 ? t('codes.all') : undefined}>
             {others.map((account, index) => (
               <CodeListRow
                 key={account.id}

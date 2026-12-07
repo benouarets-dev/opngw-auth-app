@@ -16,6 +16,9 @@ const en = {
     'In your console, go to Settings › Sign-in & security › Mobile apps and tap Connect Authenticator. Scan the code here or with the Camera app.\n\nWould rather sign in? Use the browser under Advanced.',
   'info.settings':
     'Face ID locks the app whenever you leave it.\n\nopngw sign-in lets you approve sign-ins to your console from this iPhone.\n\nYour keys stay on this iPhone. They’re not in iCloud or any backup.',
+  'home.opngw': 'opngw',
+  'info.home':
+    'Your opngw accounts and your favorite codes. When someone signs in to one of these accounts, you’ll get a request here. Pull down to check for one.',
   'info.signIn':
     'When someone signs in to one of these opngw accounts, you’ll get a request here. Pull down to check for one.',
   'info.connection': 'With notifications off, requests still show up when you open the app.',
