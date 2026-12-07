@@ -9,11 +9,6 @@ import { Platform } from 'react-native';
 import OpngwPush from '../../modules/opngw-push';
 import { t } from './i18n';
 import { parseConfiguration, type OpngwConfiguration } from './link';
-import {
-  clearLiveActivityRegistration,
-  liveActivityRegistration,
-  onLiveActivityTokenChange,
-} from './live-activity';
 
 // opngw accounts whose sign-ins this app confirms, like the opngw app (ADR-0078): the console's
 // /app/authorize page runs in the system's authentication browser, the person approves, and the app
@@ -49,6 +44,29 @@ export interface Connection {
    * Such a session reaches only `/me` and `/app/pairing/*`, and gets no pushes.
    */
   pending?: boolean;
+}
+
+/**
+ * Live Activity hooks (live-activity.ts, set by push.ts): handed in rather than imported, so this
+ * module and live-activity.ts do not import each other.
+ */
+interface LiveActivityHooks {
+  registration: (
+    origin: string,
+    target: {
+      provider: 'apns' | 'relay';
+      relay_url: string | null;
+      installation?: string | null;
+      environment: 'sandbox' | 'production';
+      topic: string;
+    }
+  ) => Promise<{ token: string; commit: () => Promise<void> } | undefined>;
+  clear: (origin: string) => Promise<void>;
+}
+let liveActivity: LiveActivityHooks | null = null;
+
+export function setLiveActivityHooks(hooks: LiveActivityHooks) {
+  liveActivity = hooks;
 }
 
 const KEY = 'auth.opngw';
@@ -349,8 +367,7 @@ export async function activate(origin: string): Promise<PushResult> {
 
 /** Forgets a connection on this device only (a pairing the console refused or let expire). */
 export async function forget(origin: string): Promise<void> {
-  await clearLiveActivityRegistration(origin);
-  await clearLiveActivityRegistration(origin);
+  await liveActivity?.clear(origin);
   await save(connections.filter((c) => c.origin !== origin));
 }
 
@@ -381,7 +398,7 @@ async function pushConfig(connection: Connection): Promise<PushConfig | null> {
  * (`apns`), or through the relay, which only learns the APNs token and answers a relay token
  * (`relay`). False when this build has no APNs module or the console has no APNs delivery.
  */
-async function registerApns(connection: Connection): Promise<boolean> {
+export async function registerApns(connection: Connection): Promise<boolean> {
   if (!OpngwPush || !Device.isDevice) return false;
   // The console's own push configuration: it names the relay installation too.
   const config = await pushConfig(connection);
@@ -414,15 +431,17 @@ async function registerApns(connection: Connection): Promise<boolean> {
     }
   }
   // The push-to-start token of sign-in Live Activities (iOS 17.2+), when there is one yet.
-  const liveActivity =
-    Platform.OS === 'ios'
-      ? await liveActivityRegistration(connection.origin, {
-          provider: config.provider,
-          relay_url: config.relay_url,
-          installation: config.installation,
-          environment: apns.environment,
-          topic: apns.bundleId,
-        }).catch(() => undefined)
+  const activity =
+    Platform.OS === 'ios' && liveActivity
+      ? await liveActivity
+          .registration(connection.origin, {
+            provider: config.provider,
+            relay_url: config.relay_url,
+            installation: config.installation,
+            environment: apns.environment,
+            topic: apns.bundleId,
+          })
+          .catch(() => undefined)
       : undefined;
   await api(connection, '/app/push', {
     method: 'PUT',
@@ -432,10 +451,10 @@ async function registerApns(connection: Connection): Promise<boolean> {
       environment: apns.environment,
       bundle_id: apns.bundleId,
       events: [MFA_EVENT],
-      ...(liveActivity ? { live_activity_token: liveActivity.token } : {}),
+      ...(activity ? { live_activity_token: activity.token } : {}),
     },
   });
-  await liveActivity?.commit();
+  await activity?.commit();
   return true;
 }
 
@@ -453,7 +472,7 @@ export async function setPush(connection: Connection, on: boolean): Promise<Push
     }
   } else {
     await api(connection, '/app/push', { method: 'DELETE' });
-    await clearLiveActivityRegistration(connection.origin);
+    await liveActivity?.clear(connection.origin);
   }
   await put({ ...connection, push: on });
   return 'ok';
@@ -478,24 +497,6 @@ export async function disconnect(origin: string): Promise<void> {
   if (connection) {
     await api(connection, '/app/session', { method: 'DELETE' }).catch(() => undefined);
   }
-  await clearLiveActivityRegistration(origin);
+  await liveActivity?.clear(origin);
   await save(connections.filter((c) => c.origin !== origin));
 }
-
-// A new push-to-start token (the first after a registration, or rotated): the consoles that do not
-// have it yet get the device registered again, one at a time.
-let reregistering = false;
-onLiveActivityTokenChange((origins) => {
-  if (reregistering) return;
-  reregistering = true;
-  void (async () => {
-    for (const origin of origins) {
-      const connection = getConnection(origin);
-      if (connection?.push && !connection.pending) {
-        await registerApns(connection).catch(() => undefined);
-      }
-    }
-  })().finally(() => {
-    reregistering = false;
-  });
-});

@@ -9,10 +9,44 @@ import {
   pendingChallenges,
   registerMfaCategory,
 } from './challenges';
-import { settleLiveActivities } from './live-activity';
-import { getConnection, getConnections, loadConnections } from './opngw';
+import {
+  clearLiveActivityRegistration,
+  liveActivityRegistration,
+  onLiveActivityTokenChange,
+  settleLiveActivities,
+} from './live-activity';
+import {
+  getConnection,
+  getConnections,
+  loadConnections,
+  registerApns,
+  setLiveActivityHooks,
+} from './opngw';
 
 const connectedOrigins = () => getConnections().map((c) => c.origin);
+
+setLiveActivityHooks({
+  registration: liveActivityRegistration,
+  clear: clearLiveActivityRegistration,
+});
+
+// A new push-to-start token (the first after a registration, or rotated): the consoles that do not
+// have it yet get the device registered again, one at a time.
+let reregistering = false;
+onLiveActivityTokenChange((origins) => {
+  if (reregistering) return;
+  reregistering = true;
+  void (async () => {
+    for (const origin of origins) {
+      const connection = getConnection(origin);
+      if (connection?.push && !connection.pending) {
+        await registerApns(connection).catch(() => undefined);
+      }
+    }
+  })().finally(() => {
+    reregistering = false;
+  });
+});
 
 // Sign-in pushes: while the app is open the request opens at once (no banner on top of it);
 // otherwise "Review" opens the number choice and "Deny" answers from the notification. When the
