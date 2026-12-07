@@ -6,6 +6,7 @@ import {
   ProgressView,
   Text,
   VStack,
+  Toggle,
 } from '@expo/ui/swift-ui';
 import {
   background,
@@ -20,10 +21,12 @@ import {
   padding,
   shapes,
   tint,
+  disabled as disabledModifier,
 } from '@expo/ui/swift-ui/modifiers';
 import { PlatformColor } from 'react-native';
 
 import { CodeBlock, ListRow, ListScreen, ListSection, MetricRow } from './kit';
+import { SwiftUIRoot } from './kit/internal/apple';
 import type {
   ChartProps,
   GaugesProps,
@@ -98,14 +101,23 @@ export function Row({
 }
 
 export function ToggleRow({ title, value, onChange, disabled, icon }: ToggleRowProps) {
+  if (icon) {
+    // The system's Toggle(title, systemImage:): the symbol sits like the other rows' icons. (The
+    // kit's switch row gives the Toggle its own label, which drops the symbol.)
+    return (
+      <SwiftUIRoot>
+        <Toggle
+          label={title}
+          systemImage={icon.sf}
+          isOn={value}
+          onIsOnChange={onChange}
+          modifiers={[disabledModifier(!!disabled)]}
+        />
+      </SwiftUIRoot>
+    );
+  }
   return (
-    <ListRow
-      title={title}
-      icon={icon ? { sf: icon.sf, md: icon.md } : undefined}
-      switchValue={value}
-      onSwitchChange={onChange}
-      disabled={disabled}
-    />
+    <ListRow title={title} switchValue={value} onSwitchChange={onChange} disabled={disabled} />
   );
 }
 
