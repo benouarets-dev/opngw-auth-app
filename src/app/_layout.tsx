@@ -71,6 +71,8 @@ export default function RootLayout() {
               name="challenge"
               options={{
                 title: t('challenge.title'),
+                // No bar: the sheet's own top row holds the time left and the Deny menu.
+                headerShown: false,
                 presentation: 'formSheet',
                 sheetGrabberVisible: true,
                 // As tall as the request needs, not the whole screen.

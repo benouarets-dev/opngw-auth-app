@@ -1,14 +1,14 @@
 import * as Haptics from 'expo-haptics';
-import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Platform, PlatformColor, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Challenge } from '@/lib/challenges';
 import { formatDateTime } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { canConfirmWithBiometrics, confirmWithBiometrics } from '@/lib/lock';
 
-import { Button, DetailList, Gauge } from './kit';
+import { Button, DetailList, Gauge, MenuButton } from './kit';
 import { Empty } from './native';
 
 const color = (ios: string, android: string) =>
@@ -60,6 +60,7 @@ type State =
 export function ChallengeView({ origin, load, approve, deny, done }: ChallengeViewProps) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);
+  const insets = useSafeAreaInsets();
   const open = state.kind === 'open' ? state.challenge : null;
   const left = useSecondsLeft(open?.expires_at ?? null);
   const total = open
@@ -169,97 +170,101 @@ export function ChallengeView({ origin, load, approve, deny, done }: ChallengeVi
   const where = [challenge.client.browser, challenge.client.os].filter(Boolean).join(' · ');
   const hurry = expired || (left ?? 99) <= HURRY;
   return (
-    <>
-      {expired ? null : (
-        <Stack.Toolbar placement="right">
-          <Stack.Toolbar.Menu title={t('challenge.denyMenu')} tintColor={red} disabled={busy}>
-            <Stack.Toolbar.Label>{t('challenge.deny')}</Stack.Toolbar.Label>
-            <Stack.Toolbar.MenuAction
-              icon="xmark.circle"
-              destructive
-              onPress={() => void refuse(false)}>
-              {t('challenge.deny')}
-            </Stack.Toolbar.MenuAction>
-            <Stack.Toolbar.MenuAction
-              icon="exclamationmark.shield"
-              destructive
-              subtitle={t('challenge.notMeHint')}
-              onPress={confirmReport}>
-              {t('challenge.notMe')}
-            </Stack.Toolbar.MenuAction>
-          </Stack.Toolbar.Menu>
-        </Stack.Toolbar>
-      )}
-      <View style={styles.page}>
-        <View style={styles.origin}>
-          <Text style={styles.heading} accessibilityRole="header">
-            {t('challenge.heading')}
-          </Text>
-          <Text style={styles.sub}>
-            {t('challenge.sub', challenge.account, origin.replace(/^https?:\/\//, ''))}
-          </Text>
-          <DetailList
+    <View style={[styles.page, { paddingBottom: insets.bottom + 20 }]}>
+      <View style={styles.top}>
+        <Gauge
+          value={Math.min(1, (left ?? total) / total)}
+          valueLabel={clock(left ?? 0)}
+          tone={hurry ? 'danger' : 'info'}
+          size={44}
+          accessibilityLabel={
+            expired ? t('challenge.expiredNow') : t('challenge.expiresIn', clock(left ?? 0))
+          }
+        />
+        <View style={styles.spacer} />
+        {expired ? null : (
+          <MenuButton
+            label={t('challenge.deny')}
+            icon={{ sf: 'xmark.circle', md: 'block' }}
+            accessibilityLabel={t('challenge.denyMenu')}
             items={[
-              ...(challenge.client.location
-                ? [{ label: t('challenge.location'), value: challenge.client.location }]
-                : []),
-              ...(where ? [{ label: t('challenge.device'), value: where }] : []),
-              ...(challenge.client.ip
-                ? [{ label: t('challenge.ip'), value: challenge.client.ip, mono: true }]
-                : []),
-              { label: t('challenge.time'), value: formatDateTime(challenge.created_at) },
+              {
+                label: t('challenge.deny'),
+                icon: { sf: 'xmark.circle', md: 'block' },
+                destructive: true,
+                onPress: () => void refuse(false),
+              },
+              {
+                label: t('challenge.notMe'),
+                icon: { sf: 'exclamationmark.shield', md: 'report' },
+                destructive: true,
+                onPress: confirmReport,
+              },
             ]}
           />
-        </View>
-
-        <View style={styles.choice}>
-          <Gauge
-            value={Math.min(1, (left ?? total) / total)}
-            valueLabel={clock(left ?? 0)}
-            tone={hurry ? 'danger' : 'info'}
-            size={64}
-            accessibilityLabel={
-              expired ? t('challenge.expiredNow') : t('challenge.expiresIn', clock(left ?? 0))
-            }
-          />
-          <Text style={[styles.question, expired && { color: red }]}>
-            {expired ? t('challenge.expiredHint') : t('challenge.question')}
-          </Text>
-          <View style={styles.numbers}>
-            {challenge.numbers.map((number) => (
-              <Pressable
-                key={number}
-                disabled={busy || expired}
-                onPress={() => void choose(number)}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: busy || expired }}
-                accessibilityLabel={t('challenge.choose', String(number))}
-                style={({ pressed }) => [
-                  styles.number,
-                  { opacity: expired ? 0.3 : pressed || busy ? 0.5 : 1 },
-                ]}>
-                <Text style={styles.numberText}>{number}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-
-        {expired ? (
-          <View style={styles.actions}>
-            <Button label={t('common.close')} variant="tonal" onPress={done} fullWidth />
-          </View>
-        ) : null}
+        )}
       </View>
-    </>
+      <View style={styles.origin}>
+        <Text style={styles.heading} accessibilityRole="header">
+          {t('challenge.heading')}
+        </Text>
+        <Text style={styles.sub}>
+          {t('challenge.sub', challenge.account, origin.replace(/^https?:\/\//, ''))}
+        </Text>
+        <DetailList
+          items={[
+            ...(challenge.client.location
+              ? [{ label: t('challenge.location'), value: challenge.client.location }]
+              : []),
+            ...(where ? [{ label: t('challenge.device'), value: where }] : []),
+            ...(challenge.client.ip
+              ? [{ label: t('challenge.ip'), value: challenge.client.ip, mono: true }]
+              : []),
+            { label: t('challenge.time'), value: formatDateTime(challenge.created_at) },
+          ]}
+        />
+      </View>
+
+      <View style={styles.choice}>
+        <Text style={[styles.question, expired && { color: red }]}>
+          {expired ? t('challenge.expiredHint') : t('challenge.question')}
+        </Text>
+        <View style={styles.numbers}>
+          {challenge.numbers.map((number) => (
+            <Pressable
+              key={number}
+              disabled={busy || expired}
+              onPress={() => void choose(number)}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: busy || expired }}
+              accessibilityLabel={t('challenge.choose', String(number))}
+              style={({ pressed }) => [
+                styles.number,
+                { opacity: expired ? 0.3 : pressed || busy ? 0.5 : 1 },
+              ]}>
+              <Text style={styles.numberText}>{number}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      {expired ? (
+        <View style={styles.actions}>
+          <Button label={t('common.close')} variant="tonal" onPress={done} fullWidth />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28, gap: 20 },
+  page: { paddingHorizontal: 20, paddingTop: 20, gap: 18 },
+  top: { flexDirection: 'row', alignItems: 'center' },
+  spacer: { flex: 1 },
   state: { height: 380 },
   origin: { gap: 8 },
-  heading: { fontSize: 22, fontWeight: '700', color: label, textAlign: 'center' },
-  sub: { fontSize: 16, color: secondary, textAlign: 'center', marginBottom: 4 },
+  heading: { fontSize: 22, fontWeight: '700', color: label },
+  sub: { fontSize: 16, color: secondary, marginBottom: 4 },
   choice: { alignItems: 'center', gap: 12 },
   question: { fontSize: 17, fontWeight: '600', color: label, textAlign: 'center' },
   numbers: { flexDirection: 'row', justifyContent: 'center', gap: 14 },
