@@ -51,7 +51,10 @@ export interface OpngwConfiguration {
   /** The console's origin; must be the origin it was loaded from. */
   console: string;
   platform: string | null;
-  /** The management API, e.g. `https://app.example.com/api/v1`. */
+  /**
+   * The management API, e.g. `https://app.example.com/api/v1`. A bare origin (as TST sends it)
+   * means the API under `/api/v1` there.
+   */
   api: string;
   /** The registry's host (`registry.example.com`); the app does not use it. */
   registry: string | null;
@@ -77,7 +80,9 @@ export function parseConfiguration(
     if (typeof field !== 'string' || !trustedOrigin(field, development)) return undefined;
     return field.replace(/\/+$/, '');
   };
-  const api = address(v.api, true);
+  const given = address(v.api, true);
+  const api =
+    given && new URL(given).pathname.replace(/\/+$/, '') === '' ? `${given}/api/v1` : given;
   const platform = address(v.platform, false);
   // The registry is a host name, not a URL, and only shown, never fetched from.
   const registry =

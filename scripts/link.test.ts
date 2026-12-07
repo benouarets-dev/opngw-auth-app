@@ -71,6 +71,28 @@ test('configuration', () => {
   );
   assert.ok(parseConfiguration({ ...good, push: { provider: 'none', relay_url: null } }, origin));
   assert.equal(parseConfiguration('nope', origin), null);
+  // TST's answer: the API as a bare origin, the registry as a host.
+  assert.deepEqual(
+    parseConfiguration(
+      {
+        version: 1,
+        console: 'https://app.opngw.test',
+        platform: 'https://platform.opngw.test',
+        api: 'https://app.opngw.test',
+        registry: 'registry.opngw.test',
+        push: { provider: 'relay', relay_url: 'https://apn.opngw.com' },
+      },
+      'https://app.opngw.test'
+    ),
+    {
+      version: 1,
+      console: 'https://app.opngw.test',
+      platform: 'https://platform.opngw.test',
+      api: 'https://app.opngw.test/api/v1',
+      registry: 'registry.opngw.test',
+      push: { provider: 'relay', relay_url: 'https://apn.opngw.com' },
+    }
+  );
   // The registry comes as a host, as on TST.
   assert.equal(
     parseConfiguration({ ...good, registry: 'registry.example.com' }, origin)?.registry,
