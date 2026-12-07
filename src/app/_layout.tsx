@@ -61,6 +61,8 @@ export default function RootLayout() {
             />
             <Stack.Screen name="account/[id]" options={{ title: '' }} />
             <Stack.Screen name="connection" options={{ title: '' }} />
+            <Stack.Screen name="history" options={{ title: '' }} />
+            <Stack.Screen name="request" options={{ title: '' }} />
             <Stack.Screen
               name="connect"
               options={{ title: t('connect.title'), presentation: 'formSheet' }}

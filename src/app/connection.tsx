@@ -3,7 +3,6 @@ import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 
 import { allChallenges, pendingChallenges, type Challenge } from '@/lib/challenges';
-import { formatDateTime } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import {
   connectionTitle,
@@ -13,53 +12,14 @@ import {
   useConnections,
   type Connection,
 } from '@/lib/opngw';
+import { HistoryRow } from '@/ui/history-row';
 import { DetailList } from '@/ui/kit';
 import { Empty, Row, Screen, Section, ToggleRow } from '@/ui/native';
 import { toast } from '@/ui/toast';
 import { showInfo } from '@/ui/tip';
 
-/** How many past sign-in requests the account page lists. */
-const HISTORY = 10;
-
-/** How a request in the history looks: its outcome in words, a symbol and colour. */
-function statusLook(c: Challenge) {
-  const open = c.status === 'pending' && Date.parse(c.expires_at) > Date.now();
-  if (open) {
-    return {
-      label: t('history.pending'),
-      sf: 'hourglass',
-      md: 'hourglass_top',
-      color: '#FF9F0A',
-      open,
-    } as const;
-  }
-  switch (c.status) {
-    case 'approved':
-      return {
-        label: t('history.approved'),
-        sf: 'checkmark.circle.fill',
-        md: 'check_circle',
-        color: '#34C759',
-        open,
-      } as const;
-    case 'denied':
-      return {
-        label: t('history.denied'),
-        sf: 'xmark.circle.fill',
-        md: 'cancel',
-        color: '#FF3B30',
-        open,
-      } as const;
-    default:
-      return {
-        label: t('history.expired'),
-        sf: 'clock.badge.xmark',
-        md: 'timer_off',
-        color: '#8E8E93',
-        open,
-      } as const;
-  }
-}
+/** How many past sign-in requests the account page lists; the rest are under Show all. */
+const HISTORY = 5;
 
 /**
  * One connected opngw account (`/connection?origin=…`): whether its sign-in requests come to this
@@ -72,16 +32,18 @@ export default function ConnectionDetail() {
   const [checking, setChecking] = useState(false);
   const [history, setHistory] = useState<Challenge[] | null>(null);
 
+  const loadHistory = useCallback(async () => {
+    if (!connection || connection.pending) return;
+    setHistory(await allChallenges(connection).catch(() => []));
+    // The origin identifies the connection.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connection?.origin, connection?.pending]);
+
   // The history of sign-in requests, loaded whenever the page comes into view.
   useFocusEffect(
     useCallback(() => {
-      if (!connection || connection.pending) return;
-      allChallenges(connection)
-        .then((list) => setHistory(list.slice(0, HISTORY)))
-        .catch(() => setHistory([]));
-      // The connection object changes on every save; its origin is what matters.
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [connection?.origin, connection?.pending])
+      void loadHistory();
+    }, [loadHistory])
   );
 
   if (!connection) {
@@ -164,7 +126,7 @@ export default function ConnectionDetail() {
           }
         />
       </Stack.Toolbar>
-      <Screen>
+      <Screen onRefresh={connection.pending ? undefined : loadHistory}>
         {connection.pending ? (
           <Section>
             <Row
@@ -206,30 +168,21 @@ export default function ConnectionDetail() {
             ) : history.length === 0 ? (
               <Row title={t('connection.historyEmpty')} icon={{ sf: 'clock', md: 'schedule' }} />
             ) : (
-              history.map((c) => {
-                const look = statusLook(c);
-                const where = [c.client.browser, c.client.os, c.client.location]
-                  .filter(Boolean)
-                  .join(' · ');
-                return (
+              <>
+                {history.slice(0, HISTORY).map((c) => (
+                  <HistoryRow key={c.id} origin={connection.origin} request={c} />
+                ))}
+                {history.length > HISTORY ? (
                   <Row
-                    key={c.id}
-                    title={look.label}
-                    subtitle={[formatDateTime(c.created_at), where].filter(Boolean).join(' · ')}
-                    icon={{ sf: look.sf, md: look.md, color: look.color }}
-                    chevron={look.open}
-                    onPress={
-                      look.open
-                        ? () =>
-                            router.push({
-                              pathname: '/challenge',
-                              params: { origin: connection.origin, id: c.id },
-                            })
-                        : undefined
+                    title={t('history.showAll', String(history.length))}
+                    icon={{ sf: 'list.bullet', md: 'list' }}
+                    chevron
+                    onPress={() =>
+                      router.push({ pathname: '/history', params: { origin: connection.origin } })
                     }
                   />
-                );
-              })
+                ) : null}
+              </>
             )}
           </Section>
         )}
