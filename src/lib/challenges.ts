@@ -100,6 +100,17 @@ export function approveChallenge(connection: Connection, id: string, number: num
   });
 }
 
+/**
+ * Approves a sign-in made in the browser on this device: the handoff code from the link the
+ * console opened stands in for the number.
+ */
+export function approveWithHandoff(connection: Connection, id: string, handoff: string) {
+  return api<{ status: Challenge['status'] }>(connection, `${path(id)}/approve`, {
+    method: 'POST',
+    body: { handoff },
+  });
+}
+
 /** Denies; `report` marks it as not the person's own (the console records a security event). */
 export function denyChallenge(connection: Connection, id: string, report = false) {
   return api<void>(connection, `${path(id)}/deny`, { method: 'POST', body: { report } });

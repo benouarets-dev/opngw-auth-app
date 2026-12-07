@@ -25,7 +25,7 @@ export default function ChallengeScreen() {
     <ChallengeView
       origin={connection.origin}
       load={() => getChallenge(connection, id)}
-      approve={(number) => approveChallenge(connection, id, number)}
+      approve={(number) => approveChallenge(connection, id, number ?? 0)}
       deny={(report) => denyChallenge(connection, id, report)}
       done={close}
     />

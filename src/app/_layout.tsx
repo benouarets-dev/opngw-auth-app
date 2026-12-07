@@ -82,6 +82,20 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen
+              name="approve"
+              options={{
+                title: t('challenge.title'),
+                // No bar: the sheet's own top row holds the time left and the Deny menu.
+                headerShown: false,
+                presentation: 'formSheet',
+                sheetGrabberVisible: true,
+                // As tall as the request needs, not the whole screen.
+                sheetAllowedDetents: 'fitToContents',
+                // Answered with a choice, not by swiping it away.
+                gestureEnabled: false,
+              }}
+            />
+            <Stack.Screen
               name="link"
               options={{ title: t('connect.title'), presentation: 'formSheet' }}
             />

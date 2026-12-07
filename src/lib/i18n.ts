@@ -253,6 +253,13 @@ const en = {
   'challenge.location': 'Location',
   'challenge.ip': 'IP address',
   'challenge.time': 'Time',
+  'challenge.notSameDevice': 'Confirm with the number',
+  'challenge.notSameDeviceHint':
+    'This sign-in doesn’t seem to come from this iPhone. Tap the number your browser shows instead.',
+  'challenge.isItYou': 'Is this you signing in on this iPhone?',
+  'challenge.yes': 'Yes, it’s me',
+  'challenge.no': 'No',
+  'approve.unknownConsole': 'This console isn’t connected to Authenticator. Add it first.',
   'challenge.question': 'Tap the number your browser shows',
   'challenge.choose': 'Number %s',
   'challenge.prompt': 'Confirm the sign-in',

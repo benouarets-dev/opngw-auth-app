@@ -43,7 +43,13 @@ export interface ChallengeViewProps {
   /** The console the sign-in is for, shown as its host. */
   origin: string;
   load: () => Promise<Challenge>;
-  approve: (number: number) => Promise<{ status: Challenge['status'] }>;
+  /** With a number (another device) or, in `sameDevice`, without one (the link proves the device). */
+  approve: (number?: number) => Promise<{ status: Challenge['status'] }>;
+  /**
+   * Opened from the browser on this device (a sign-in here): asks only Yes or No, no number to
+   * match, as the link already shows it is this device's own sign-in.
+   */
+  sameDevice?: boolean;
   deny: (report: boolean) => Promise<void>;
   /** Closes the screen once it is answered. */
   done: () => void;
@@ -59,9 +65,18 @@ type State =
  * A sign-in waiting for confirmation: where it comes from, the number choice (the browser shows one
  * of them), Face ID, and the answer. Unknown, expired and already answered sign-ins say so.
  */
-export function ChallengeView({ origin, load, approve, deny, done }: ChallengeViewProps) {
+export function ChallengeView({
+  origin,
+  load,
+  approve,
+  deny,
+  done,
+  sameDevice = false,
+}: ChallengeViewProps) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);
+  // The console found the approval did not come from the waiting browser's device: numbers then.
+  const [byNumber, setByNumber] = useState(!sameDevice);
   const insets = useSafeAreaInsets();
 
   // An approved sign-in needs nothing more: the result shows briefly, then the sheet closes.
@@ -101,12 +116,12 @@ export function ChallengeView({ origin, load, approve, deny, done }: ChallengeVi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function choose(number: number) {
+  async function choose(number?: number) {
     if (busy || expired) return;
     if (canConfirmWithBiometrics() && !(await confirmWithBiometrics(t('challenge.prompt')))) return;
     setBusy(true);
     try {
-      const { status } = await approve(number);
+      const { status } = await approve(byNumber ? number : undefined);
       void Haptics.notificationAsync(
         status === 'approved'
           ? Haptics.NotificationFeedbackType.Success
@@ -117,7 +132,14 @@ export function ChallengeView({ origin, load, approve, deny, done }: ChallengeVi
         result: status === 'approved' ? 'approved' : status === 'expired' ? 'expired' : 'wrong',
       });
     } catch (error) {
-      Alert.alert(t('common.error'), error instanceof Error ? error.message : String(error));
+      if (!byNumber && (error as { status?: number }).status === 409) {
+        // Not this device's browser after all (the console compares where both come from):
+        // confirm by the number instead, nothing is denied.
+        setByNumber(true);
+        Alert.alert(t('challenge.notSameDevice'), t('challenge.notSameDeviceHint'));
+      } else {
+        Alert.alert(t('common.error'), error instanceof Error ? error.message : String(error));
+      }
     } finally {
       setBusy(false);
     }
@@ -250,25 +272,48 @@ export function ChallengeView({ origin, load, approve, deny, done }: ChallengeVi
 
       <View style={styles.choice}>
         <Text style={[styles.question, expired && { color: red }]}>
-          {expired ? t('challenge.expiredHint') : t('challenge.question')}
+          {expired
+            ? t('challenge.expiredHint')
+            : !byNumber
+              ? t('challenge.isItYou')
+              : t('challenge.question')}
         </Text>
-        <View style={styles.numbers}>
-          {challenge.numbers.map((number) => (
-            <Pressable
-              key={number}
+        {!byNumber ? (
+          <View style={styles.answers}>
+            <Button
+              label={t('challenge.yes')}
+              icon={{ sf: 'faceid', md: 'fingerprint' }}
+              onPress={() => void choose()}
               disabled={busy || expired}
-              onPress={() => void choose(number)}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: busy || expired }}
-              accessibilityLabel={t('challenge.choose', String(number))}
-              style={({ pressed }) => [
-                styles.number,
-                { opacity: expired ? 0.3 : pressed || busy ? 0.5 : 1 },
-              ]}>
-              <Text style={styles.numberText}>{number}</Text>
-            </Pressable>
-          ))}
-        </View>
+              fullWidth
+            />
+            <Button
+              label={t('challenge.no')}
+              variant="tonal"
+              onPress={() => void refuse(false)}
+              disabled={busy || expired}
+              fullWidth
+            />
+          </View>
+        ) : (
+          <View style={styles.numbers}>
+            {challenge.numbers.map((number) => (
+              <Pressable
+                key={number}
+                disabled={busy || expired}
+                onPress={() => void choose(number)}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: busy || expired }}
+                accessibilityLabel={t('challenge.choose', String(number))}
+                style={({ pressed }) => [
+                  styles.number,
+                  { opacity: expired ? 0.3 : pressed || busy ? 0.5 : 1 },
+                ]}>
+                <Text style={styles.numberText}>{number}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
       </View>
 
       {expired ? (
@@ -342,6 +387,7 @@ const styles = StyleSheet.create({
   fact: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   factText: { flex: 1, fontSize: 15, color: label },
   mono: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 14 },
+  answers: { alignSelf: 'stretch', gap: 10 },
   outcome: { alignItems: 'center', paddingHorizontal: 24, paddingTop: 36, gap: 10 },
   badge: {
     width: 84,

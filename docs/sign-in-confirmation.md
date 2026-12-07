@@ -91,6 +91,25 @@ Cancel calls it and forgets the connection on the device whatever the answer.
 Only an `active` session registers for pushes. `surface: "cli"` means the pairing came from
 `opngw app connect`. The mock (`scripts/mock-console.mjs`) answers exactly like this.
 
+## Same device: Yes or No (ADR-0163 addendum)
+
+If the browser sign-in happens on the phone itself, the console's waiting page (mobile user agents
+only, at most once per request) opens the app with a one-time handoff code instead of making the
+person match a number:
+
+```http
+POST <api>/api/v1/auth/mfa/challenges/{id}/handoff        (the waiting browser session) → { "code": "…" }
+opngw-auth://approve?origin=<console>&challenge=<id>&handoff=<code>   (opngw app: opngw://approve?…)
+POST <api>/api/v1/app/mfa/challenges/{id}/approve { "handoff": "<code>" } → { "status": … }
+```
+
+The app still shows the full context (account, browser and system, place, IP, time) and asks
+"Is this you signing in on this iPhone?". Yes needs Face ID, and nothing is approved on its own.
+The code is single use, valid for 2 minutes and bound to the waiting session. A wrong or expired
+code denies the request, like a wrong number. If the approval does not come from the browser's
+network, the server answers 409 `handoff_not_same_device`; the app then asks for the number and
+denies nothing. Pushes to another device keep number matching.
+
 ## Push
 
 Pushes go through native APNs (the shared module `modules/opngw-push` of opngw-app, no Expo push

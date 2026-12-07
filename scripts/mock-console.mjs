@@ -9,6 +9,8 @@
 // Stage 1c: a new session is pending until the app sends the number the console shows
 // (printed here, or GET localhost:8795/mock/pairings).
 //
+// Same device: POST localhost:8795/mock/handoff (add ?other for a 409) prints the app link.
+//
 // Keys in the terminal: Enter = new sign-in request, c = new connect code, q = quit. Without a
 // terminal: curl -X POST localhost:8795/mock/challenge (or /mock/code), from this machine only.
 // No push: open the app (or pull the codes list) and it asks for open requests.
@@ -78,7 +80,25 @@ function newChallenge() {
   return { id: challenge.id, number };
 }
 
-const view = ({ number: _number, ...challenge }) => {
+/**
+ * A sign-in in the browser on the phone itself: the challenge gets a handoff code and the link the
+ * console's sign-in page would open. `otherDevice` makes the approval come "from elsewhere" (409).
+ */
+function newHandoff(otherDevice) {
+  const { id } = newChallenge();
+  const challenge = challenges.get(id);
+  challenge.handoff = randomBytes(12).toString('base64url');
+  challenge.otherDevice = otherDevice;
+  const link = `opngw-auth://approve?${new URLSearchParams({
+    origin: ORIGIN,
+    challenge: id,
+    handoff: challenge.handoff,
+  })}`;
+  console.log(`Same-device link${otherDevice ? ' (other device: 409)' : ''}: ${link}`);
+  return { id, link };
+}
+
+const view = ({ number: _number, handoff: _handoff, otherDevice: _other, ...challenge }) => {
   if (challenge.status === 'pending' && Date.parse(challenge.expires_at) < Date.now()) {
     challenge.status = 'expired';
   }
@@ -142,6 +162,9 @@ createServer(async (req, res) => {
   // Control without a terminal (only from this machine): a new code or sign-in request.
   const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
   if (req.method === 'POST' && local && path === '/mock/code') return send(res, 200, newCode());
+  if (req.method === 'POST' && local && path === '/mock/handoff') {
+    return send(res, 200, newHandoff(url.searchParams.has('other')));
+  }
   if (req.method === 'POST' && local && path === '/mock/challenge') {
     return send(res, 200, newChallenge());
   }
@@ -224,6 +247,19 @@ createServer(async (req, res) => {
     challenge.status = 'denied';
     console.log(`Denied${body.report ? ' and reported' : ''}`);
     return send(res, 204);
+  }
+  if (body.handoff !== undefined) {
+    // Same device: the handoff code instead of the number; from another network it is refused
+    // without denying, and the app asks for the number.
+    if (challenge.otherDevice) {
+      return send(res, 409, {
+        error: 'handoff_not_same_device',
+        message: 'This approval does not come from the browser’s device.',
+      });
+    }
+    challenge.status = body.handoff === challenge.handoff ? 'approved' : 'denied';
+    console.log(`Answered by handoff: ${challenge.status}`);
+    return send(res, 200, { status: challenge.status });
   }
   challenge.status = body.number === challenge.number ? 'approved' : 'denied';
   console.log(`Answered with ${body.number}: ${challenge.status}`);
