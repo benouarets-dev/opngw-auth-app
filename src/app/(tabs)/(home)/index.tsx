@@ -1,12 +1,11 @@
 import { Stack, router } from 'expo-router';
 
 import { t } from '@/lib/i18n';
-import { useLockEnabled } from '@/lib/lock';
 import { sorted, useAccounts, useSortOrder } from '@/lib/vault';
 import { CodeListRow } from '@/ui/code-list-row';
 import { ConnectionRow, useConnectionsWithRequests } from '@/ui/connection-row';
 import { StatusHero } from '@/ui/kit';
-import { Row, Screen, Section, Stats } from '@/ui/native';
+import { Row, Screen, Section } from '@/ui/native';
 import { showInfo } from '@/ui/tip';
 
 /** How many recently used codes Home shows besides the favorites. */
@@ -21,7 +20,6 @@ export default function Home() {
   const { connections, pending, refresh } = useConnectionsWithRequests();
   const order = useSortOrder();
   const accounts = useAccounts();
-  const lock = useLockEnabled();
   const favorites = sorted(accounts, order).filter((a) => a.pinned);
   const recent = accounts
     .filter((a) => !a.pinned && a.used_at)
@@ -85,15 +83,6 @@ export default function Home() {
           />
         </Section>
 
-        <Section>
-          <Stats
-            items={[
-              { label: t('home.statAccounts'), value: String(connections.length) },
-              { label: t('home.statCodes'), value: String(accounts.length) },
-              { label: t('home.statLock'), value: lock ? t('opngw.active') : t('opngw.paused') },
-            ]}
-          />
-        </Section>
 
         {connections.length > 0 ? (
           <Section title={t('home.opngw')}>
