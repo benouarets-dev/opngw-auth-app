@@ -90,6 +90,10 @@ function withAppInfoPlist(config, options) {
   return withInfoPlist(config, (mod) => {
     mod.modResults.OpngwPushKeychainGroup = keychainGroup(options);
     mod.modResults.OpngwPushAppGroup = options.appGroup;
+    // For answering "Deny" natively while the app does not run (OpngwPushDeny.swift).
+    mod.modResults.OpngwPushKeychainService = options.keychainService;
+    mod.modResults.OpngwPushSessionKey = options.sessionKey;
+    mod.modResults.OpngwPushSessionFormat = options.sessionFormat;
     return mod;
   });
 }

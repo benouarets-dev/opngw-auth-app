@@ -64,6 +64,14 @@ final class PushTokenCenter {
 public class OpngwPushAppDelegateSubscriber: ExpoAppDelegateSubscriber {
   public func application(
     _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
+    OpngwPushDeny.install()
+    return true
+  }
+
+  public func application(
+    _ application: UIApplication,
     didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
   ) {
     PushTokenCenter.shared.didRegister(deviceToken)

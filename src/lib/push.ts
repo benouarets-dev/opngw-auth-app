@@ -32,7 +32,7 @@ async function handle(response: Notifications.NotificationResponse) {
   const connection = getConnection(answer.origin);
   if (!connection) return;
   if (answer.action === 'deny') {
-    // On iOS the native AuthActions module answers it, also when the app was not running.
+    // On iOS modules/opngw-push answers it natively, also when the app was not running.
     if (Platform.OS !== 'ios')
       await denyChallenge(connection, answer.challenge).catch(() => undefined);
     return;
