@@ -1,6 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import {
   challengeResponse,
@@ -32,7 +32,9 @@ async function handle(response: Notifications.NotificationResponse) {
   const connection = getConnection(answer.origin);
   if (!connection) return;
   if (answer.action === 'deny') {
-    await denyChallenge(connection, answer.challenge).catch(() => undefined);
+    // On iOS the native AuthActions module answers it, also when the app was not running.
+    if (Platform.OS !== 'ios')
+      await denyChallenge(connection, answer.challenge).catch(() => undefined);
     return;
   }
   router.push({
