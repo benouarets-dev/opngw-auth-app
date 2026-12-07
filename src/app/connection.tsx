@@ -40,9 +40,11 @@ export default function ConnectionDetail() {
     try {
       const result = await setPush(current, on);
       if (result === 'denied') Alert.alert(t('push.denied'));
-      if (result === 'unavailable') Alert.alert(t('push.unavailable'));
+      if (result === 'unavailable') toast(t('push.unavailable'), 'info');
     } catch (error) {
-      Alert.alert(t('common.error'), error instanceof Error ? error.message : String(error));
+      // The console's push delivery is not ready yet: said quietly, not as an error.
+      console.info('push', error);
+      toast(t('push.unavailable'), 'info');
     }
   }
 

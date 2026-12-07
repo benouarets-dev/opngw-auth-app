@@ -234,7 +234,7 @@ export async function connect(origin: string): Promise<ConnectResult> {
   const me = await api<{ user: { email: string } }>({ origin, token }, '/me').catch(() => null);
   const connection: Connection = { origin, token, email: me?.user.email ?? '', push: false };
   await put(connection);
-  return { ok: true, push: await setPush(connection, true) };
+  return { ok: true, push: await registerQuietly(connection) };
 }
 
 /**
@@ -279,7 +279,7 @@ export async function connectWithCode(origin: string, code: string): Promise<Con
   const me = await api<{ user: { email: string } }>(session, '/me').catch(() => null);
   const connection: Connection = { ...session, email: me?.user.email ?? '', push: false };
   await put(connection);
-  return { ok: true, push: await setPush(connection, true) };
+  return { ok: true, push: await registerQuietly(connection) };
 }
 
 export type PushResult = 'ok' | 'denied' | 'unavailable';
@@ -361,6 +361,19 @@ export async function setPush(connection: Connection, on: boolean): Promise<Push
   }
   await put({ ...connection, push: on });
   return 'ok';
+}
+
+/**
+ * Registers a fresh connection for pushes without letting a push problem fail the connection:
+ * a console whose push delivery is not ready yet (or a relay that refuses) counts as unavailable.
+ */
+async function registerQuietly(connection: Connection): Promise<PushResult> {
+  try {
+    return await setPush(connection, true);
+  } catch (error) {
+    console.info(`push: registering at ${connection.origin} failed`, error);
+    return 'unavailable';
+  }
 }
 
 /** Ends the app session on the console (best effort) and forgets the connection. */

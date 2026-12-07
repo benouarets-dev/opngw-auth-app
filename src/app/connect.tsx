@@ -42,8 +42,8 @@ export default function Connect() {
         return;
       }
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      // Push not ready is no error: the connection works, requests show when the app opens.
       if (result.push === 'denied') Alert.alert(t('push.denied'));
-      else if (result.push === 'unavailable') Alert.alert(t('push.unavailable'));
       else toast(t('connect.done'));
       router.back();
     } catch (error) {
