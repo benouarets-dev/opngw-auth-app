@@ -30,7 +30,7 @@ const red = color('systemRed', '@android:color/holo_red_dark');
 const HURRY = 20;
 
 /** Seconds until `expires` (ISO), counted down every second; 0 once passed, null before. */
-function useSecondsLeft(expires: string | null): number | null {
+export function useSecondsLeft(expires: string | null): number | null {
   const [left, setLeft] = useState<number | null>(null);
   useEffect(() => {
     if (!expires) return;
@@ -42,7 +42,7 @@ function useSecondsLeft(expires: string | null): number | null {
   return left;
 }
 
-const clock = (seconds: number) =>
+export const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 export interface ChallengeViewProps {

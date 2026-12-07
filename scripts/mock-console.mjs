@@ -6,6 +6,9 @@
 //
 //   node scripts/mock-console.mjs              # port 8795, or PORT=…
 //
+// Stage 1c: a new session is pending until the app sends the number the console shows
+// (printed here, or GET localhost:8795/mock/pairings).
+//
 // Keys in the terminal: Enter = new sign-in request, c = new connect code, q = quit. Without a
 // terminal: curl -X POST localhost:8795/mock/challenge (or /mock/code), from this machine only.
 // No push: open the app (or pull the codes list) and it asks for open requests.
@@ -25,7 +28,21 @@ const EMAIL = 'person@example.test';
 
 const id = () => randomBytes(12).toString('base64url');
 const codes = new Map(); // code -> expires (ms)
-const sessions = new Set();
+// token -> { status: 'pending' | 'active', number, numbers, expires }
+const sessions = new Map();
+
+/** A pairing waiting for the app: the number "the console shows" and the three choices. */
+function newPairing() {
+  const number = randomInt(10, 100);
+  const choices = new Set([number]);
+  while (choices.size < 3) choices.add(randomInt(10, 100));
+  return {
+    status: 'pending',
+    number,
+    numbers: [...choices].sort(() => Math.random() - 0.5),
+    expires: Date.now() + 10 * 60_000,
+  };
+}
 const challenges = new Map();
 
 function newCode() {
@@ -111,8 +128,9 @@ createServer(async (req, res) => {
     }
     codes.delete(code);
     const token = `mock_${id()}`;
-    sessions.add(token);
-    console.log(`Connected: ${device_name}`);
+    const pairing = newPairing();
+    sessions.set(token, pairing);
+    console.log(`Connected: ${device_name} (pending). The console shows ${pairing.number}`);
     return send(res, 200, {
       token,
       id: randomUUID(),
@@ -126,10 +144,44 @@ createServer(async (req, res) => {
   if (req.method === 'POST' && local && path === '/mock/challenge') {
     return send(res, 200, newChallenge());
   }
+  if (local && path === '/mock/pairings') {
+    return send(
+      res,
+      200,
+      [...sessions.values()].filter((p) => p.status === 'pending').map((p) => p.number)
+    );
+  }
 
   const token = (req.headers.authorization ?? '').replace(/^Bearer /, '');
+  const session = sessions.get(token);
+  if (session?.status === 'pending' && session.expires < Date.now()) sessions.delete(token);
   if (!sessions.has(token))
     return send(res, 401, { error: 'unauthenticated', message: 'No session' });
+
+  // A pending session reaches only /me and the pairing (stage 1c).
+  if (path === '/api/v1/app/pairing') {
+    return send(res, 200, {
+      status: session.status,
+      numbers: session.status === 'pending' ? session.numbers : [],
+      expires_at: new Date(session.expires).toISOString(),
+    });
+  }
+  if (req.method === 'POST' && path === '/api/v1/app/pairing/confirm') {
+    if (session.status !== 'pending') return send(res, 200, { status: session.status });
+    const { number } = await json(req);
+    if (number === session.number) {
+      session.status = 'active';
+      console.log('Pairing confirmed: active');
+      return send(res, 200, { status: 'active' });
+    }
+    // A wrong number ends the pairing and the session.
+    sessions.delete(token);
+    console.log(`Pairing rejected (answered ${number})`);
+    return send(res, 200, { status: 'rejected' });
+  }
+  if (session.status === 'pending' && path !== '/api/v1/me') {
+    return send(res, 403, { error: 'app_pending', message: 'Confirm this device first.' });
+  }
 
   if (path === '/api/v1/me') return send(res, 200, { user: { email: EMAIL } });
   if (path === '/api/v1/app/push/config') {

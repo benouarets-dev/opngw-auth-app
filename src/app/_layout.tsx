@@ -75,6 +75,16 @@ export default function RootLayout() {
             name="link"
             options={{ title: t('connect.title'), presentation: 'formSheet' }}
           />
+          <Stack.Screen
+            name="pairing"
+            options={{
+              title: t('pairing.title'),
+              presentation: 'formSheet',
+              sheetGrabberVisible: true,
+              sheetAllowedDetents: [1],
+              gestureEnabled: false,
+            }}
+          />
           <Stack.Screen name="auth" options={{ headerShown: false }} />
         </Stack>
       )}

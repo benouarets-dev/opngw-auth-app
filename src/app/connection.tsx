@@ -94,8 +94,21 @@ export default function ConnectionDetail() {
     <>
       <Stack.Screen options={{ title: connectionTitle(connection) }} />
       <Screen>
+        {connection.pending ? (
+          <Section footer={t('pairing.hint')}>
+            <Row
+              title={t('pairing.title')}
+              icon={{ sf: 'checkmark.shield', md: 'verified_user' }}
+              chevron
+              onPress={() =>
+                router.push({ pathname: '/pairing', params: { origin: connection.origin } })
+              }
+            />
+          </Section>
+        ) : null}
         <Section footer={t('connection.pushHint')}>
           <ToggleRow
+            disabled={connection.pending}
             title={t('connection.push')}
             value={connection.push}
             onChange={(on) => void togglePush(connection, on)}

@@ -63,6 +63,23 @@ http on the local network (`scripts/mock-console.mjs`). The app asks before it c
 a link can come from anywhere. Signing in through the browser (`/app/authorize`) stays under
 Advanced.
 
+## Confirming a new device (stage 1c)
+
+Trading the code makes a **pending** app session. A pending session reaches only `GET /me` and
+`/app/pairing/*`, and gets no pushes. The console shows a number next to the new device. The app
+offers three numbers, the person taps the console's number and confirms with Face ID:
+
+```http
+GET  <api>/api/v1/app/pairing           → { "status": "pending" | "active" | "rejected" | "expired", "numbers": [3 ints], "expires_at": "…" }
+POST <api>/api/v1/app/pairing/confirm { "number": 42 } → { "status": "active" | "rejected" | "expired" }
+```
+
+The right number makes the session `active`, and only then does the app register for pushes. A
+wrong number, or no answer within 10 minutes, makes the console revoke the session (401 after
+that). The app then forgets the connection and says "Pairing rejected, start again in the
+console". The exact shapes come from the server work (mfa); the ones above are what the apps and
+the mock assume until then.
+
 ## Push
 
 Pushes go through native APNs (the shared module `modules/opngw-push` of opngw-app, no Expo push

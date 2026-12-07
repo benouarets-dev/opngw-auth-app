@@ -44,6 +44,10 @@ export default function ConnectLink() {
           ? Haptics.NotificationFeedbackType.Success
           : Haptics.NotificationFeedbackType.Error
       );
+      if (result.ok && result.pairing) {
+        router.replace({ pathname: '/pairing', params: { origin: link.origin } });
+        return;
+      }
       setState(result);
     } catch (error) {
       setState({

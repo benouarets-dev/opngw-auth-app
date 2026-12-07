@@ -38,6 +38,10 @@ export default function SignIn() {
   );
 
   function open(c: Connection) {
+    if (c.pending) {
+      router.push({ pathname: '/pairing', params: { origin: c.origin } });
+      return;
+    }
     const id = pending[c.origin];
     if (id) router.push({ pathname: '/challenge', params: { origin: c.origin, id } });
     else router.push({ pathname: '/connection', params: { origin: c.origin } });
@@ -80,13 +84,15 @@ export default function SignIn() {
                 key={c.origin}
                 title={connectionTitle(c)}
                 subtitle={
-                  waiting
-                    ? t('home.waiting')
-                    : `${c.alias ? c.email || host : host} · ${c.push ? t('home.ready') : t('home.noPush')}`
+                  c.pending
+                    ? t('home.confirmDevice')
+                    : waiting
+                      ? t('home.waiting')
+                      : `${c.alias ? c.email || host : host} · ${c.push ? t('home.ready') : t('home.noPush')}`
                 }
                 icon={{ sf: 'checkmark.shield.fill', md: 'verified_user', color: '#0C0E12' }}
                 tile
-                badge={waiting ? '1' : undefined}
+                badge={c.pending ? '!' : waiting ? '1' : undefined}
                 chevron
                 onPress={() => open(c)}
               />

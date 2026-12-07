@@ -11,6 +11,7 @@ const en = {
   'common.ok': 'OK',
 
   'tab.signIn': 'Sign-in',
+  'home.confirmDevice': 'Confirm this device with the number in your console',
   'home.signInFooter':
     'Sign-ins to these opngw accounts are confirmed on this device. Pull down to look for open requests.',
   'home.noAccounts': 'No opngw account yet',
@@ -173,6 +174,18 @@ const en = {
   'push.unavailable':
     'This console does not send push notifications yet. Open requests show up when you open the app.',
 
+  'pairing.title': 'Confirm device',
+  'pairing.heading': 'Confirm this device',
+  'pairing.sub': '%s at %s',
+  'pairing.question': 'Tap the number your console shows',
+  'pairing.hint': 'Your console shows it under Mobile apps, next to this device.',
+  'pairing.prompt': 'Confirm this device',
+  'pairing.done': 'Device confirmed',
+  'pairing.rejected': 'Pairing rejected',
+  'pairing.rejectedHint':
+    'The number did not match or the time ran out. Start again in your console under Mobile apps.',
+  'pairing.cancel': 'Cancel pairing',
+  'pairing.cancelConfirm': 'Cancel the pairing? You can start again in your console.',
   'challenge.title': 'Sign-in request',
   'challenge.review': 'Review',
   'challenge.deny': 'Deny',

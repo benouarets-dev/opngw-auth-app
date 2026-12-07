@@ -38,6 +38,11 @@ export interface Connection {
   api?: string;
   /** The person's own name for this account, e.g. `Work` or `Lab`. */
   alias?: string;
+  /**
+   * Connected by a code but not yet confirmed on this device (the number the console shows).
+   * Such a session reaches only `/me` and `/app/pairing/*`, and gets no pushes.
+   */
+  pending?: boolean;
 }
 
 const KEY = 'auth.opngw';
@@ -192,7 +197,8 @@ function base64url(bytes: Uint8Array): string {
 }
 
 export type ConnectResult =
-  { ok: true; push: PushResult } | { ok: false; reason: 'cancelled' | 'failed'; message?: string };
+  | { ok: true; push: PushResult; pairing?: boolean }
+  | { ok: false; reason: 'cancelled' | 'failed'; message?: string };
 
 /** Connects an opngw account and registers this device for its sign-in pushes. */
 export async function connect(origin: string): Promise<ConnectResult> {
@@ -310,9 +316,29 @@ export async function connectWithCode(origin: string, code: string): Promise<Con
   const { token } = (await response.json()) as { token: string };
   const session = { origin, token, api: config.api };
   const me = await api<{ user: { email: string } }>(session, '/me').catch(() => null);
-  const connection: Connection = { ...session, email: me?.user.email ?? '', push: false };
+  // Pending until confirmed with the number the console shows; push only after that.
+  const connection: Connection = {
+    ...session,
+    email: me?.user.email ?? '',
+    push: false,
+    pending: true,
+  };
   await put(connection);
-  return { ok: true, push: await registerQuietly(connection) };
+  return { ok: true, push: 'unavailable', pairing: true };
+}
+
+/** Marks a confirmed pairing active and registers it for sign-in pushes (quietly). */
+export async function activate(origin: string): Promise<PushResult> {
+  const connection = getConnection(origin);
+  if (!connection) return 'unavailable';
+  const active = { ...connection, pending: undefined };
+  await put(active);
+  return registerQuietly(active);
+}
+
+/** Forgets a connection on this device only (a pairing the console refused or let expire). */
+export async function forget(origin: string): Promise<void> {
+  await save(connections.filter((c) => c.origin !== origin));
 }
 
 export type PushResult = 'ok' | 'denied' | 'unavailable';
