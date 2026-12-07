@@ -122,9 +122,9 @@ const en = {
   'connect.https': 'The address must use https.',
   'connect.invalid': 'Enter a valid address.',
 
-  'push.channel': 'Sign-in requests',
   'push.denied': 'Allow notifications for Authenticator in Settings to get sign-in requests.',
-  'push.unavailable': 'Notifications are not available on this device.',
+  'push.unavailable':
+    'This console does not send push notifications yet. Open requests show up when you open the app.',
 
   'challenge.title': 'Sign-in request',
   'challenge.review': 'Review',

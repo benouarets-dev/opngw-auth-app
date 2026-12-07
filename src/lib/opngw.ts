@@ -1,12 +1,9 @@
-import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
-import { AndroidImportance } from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import { useSyncExternalStore } from 'react';
-import { Platform } from 'react-native';
 
 import OpngwPush from '../../modules/opngw-push';
 import { t } from './i18n';
@@ -265,20 +262,6 @@ export async function connectWithCode(origin: string, code: string): Promise<Con
 
 export type PushResult = 'ok' | 'denied' | 'unavailable';
 
-async function expoToken(): Promise<string | null> {
-  if (!Device.isDevice) return null;
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('sign-in', {
-      name: t('push.channel'),
-      importance: AndroidImportance.MAX,
-    });
-  }
-  const projectId: string | undefined =
-    Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-  if (!projectId) return null;
-  return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-}
-
 /** How a console delivers pushes (`GET /app/push/config`). */
 interface PushConfig {
   provider: 'apns' | 'relay' | 'none';
@@ -344,11 +327,12 @@ export async function setPush(connection: Connection, on: boolean): Promise<Push
   if (on) {
     const permission = await Notifications.requestPermissionsAsync();
     if (!permission.granted) return 'denied';
+    // Native APNs only, no Expo push service: a console without push delivery (no
+    // configuration, provider `none`) gets no registration; open requests still show up when the
+    // app comes to the front.
     if (!(await registerApns(connection))) {
-      // Consoles without APNs delivery yet: the Expo push token.
-      const token = await expoToken();
-      if (!token) return 'unavailable';
-      await api(connection, '/app/push', { method: 'PUT', body: { token, events: [MFA_EVENT] } });
+      console.info(`push: ${connection.origin} has no APNs delivery, not registered`);
+      return 'unavailable';
     }
   } else {
     await api(connection, '/app/push', { method: 'DELETE' });
