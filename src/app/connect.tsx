@@ -9,8 +9,13 @@ import { Field } from '@/ui/form';
 import { Row, Screen, Section } from '@/ui/native';
 import { toast } from '@/ui/toast';
 
-/** Connects an opngw account (opngw Cloud or an own instance) for sign-in confirmations. */
+/**
+ * Connects an opngw account for sign-in confirmations. The way to do it is the QR code the console
+ * shows under Account › Connect Authenticator; signing in through the browser at opngw Cloud or a
+ * typed address is kept under Advanced.
+ */
 export default function Connect() {
+  const [advanced, setAdvanced] = useState(false);
   const [own, setOwn] = useState(false);
   const [address, setAddress] = useState('');
   const [busy, setBusy] = useState(false);
@@ -50,25 +55,47 @@ export default function Connect() {
 
   return (
     <Screen>
-      <Section footer={t('connect.hint')}>
-        {own ? (
-          <Field label={t('connect.placeholder')} onChange={setAddress} autoFocus />
-        ) : (
-          <Row title={t('connect.cloud')} icon={{ sf: 'cloud', md: 'cloud' }} />
-        )}
+      <Section footer={t('connect.scanHint')}>
         <Row
-          title={own ? t('connect.useCloud') : t('connect.ownInstance')}
-          icon={{ sf: 'arrow.left.arrow.right', md: 'swap_horiz' }}
-          onPress={() => setOwn(!own)}
+          title={t('connect.scan')}
+          icon={{ sf: 'qrcode.viewfinder', md: 'qr_code_scanner' }}
+          onPress={() => router.replace('/scan')}
         />
       </Section>
       <Section>
         <Row
-          title={t('connect.button')}
-          icon={{ sf: 'person.badge.key', md: 'passkey' }}
-          onPress={busy || (own && !address.trim()) ? undefined : run}
+          title={t('connect.advanced')}
+          icon={
+            advanced
+              ? { sf: 'chevron.down', md: 'expand_more' }
+              : { sf: 'chevron.right', md: 'chevron_right' }
+          }
+          onPress={() => setAdvanced(!advanced)}
         />
       </Section>
+      {advanced ? (
+        <>
+          <Section footer={t('connect.hint')}>
+            {own ? (
+              <Field label={t('connect.placeholder')} onChange={setAddress} autoFocus />
+            ) : (
+              <Row title={t('connect.cloud')} icon={{ sf: 'cloud', md: 'cloud' }} />
+            )}
+            <Row
+              title={own ? t('connect.useCloud') : t('connect.ownInstance')}
+              icon={{ sf: 'arrow.left.arrow.right', md: 'swap_horiz' }}
+              onPress={() => setOwn(!own)}
+            />
+          </Section>
+          <Section>
+            <Row
+              title={t('connect.browser')}
+              icon={{ sf: 'person.badge.key', md: 'passkey' }}
+              onPress={busy || (own && !address.trim()) ? undefined : run}
+            />
+          </Section>
+        </>
+      ) : null}
     </Screen>
   );
 }

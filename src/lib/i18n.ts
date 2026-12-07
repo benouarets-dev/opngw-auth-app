@@ -94,12 +94,27 @@ const en = {
   'opngw.disconnectHint': 'Sign-in requests no longer reach this device.',
 
   'connect.title': 'Connect opngw',
+  'connect.scan': 'Scan QR code',
+  'connect.scanHint':
+    'In your opngw console, open Account › Connect Authenticator and scan the code it shows. You can also scan it with the Camera app.',
+  'connect.advanced': 'Advanced',
+  'connect.browser': 'Sign in with the browser',
+  'connect.noConfiguration': 'This console does not publish its configuration.',
+
+  'link.invalid': 'This connect code is not valid',
+  'link.ask': 'Connect %s?',
+  'link.askHint':
+    'Sign-in requests of this opngw account will come to this device. Connect only if you just opened this code in your own console.',
+  'link.again': 'Already connected as %s. Connecting again replaces that connection.',
+  'link.connect': 'Connect',
+  'link.connected': 'Connected to %s',
+  'link.connectedHint': 'Sign-in requests now come to this device.',
+  'link.expired': 'The code may have expired. Show a new one in the console.',
   'connect.cloud': 'opngw Cloud',
   'connect.ownInstance': 'Use your own instance',
   'connect.useCloud': 'Use opngw Cloud',
   'connect.placeholder': 'app.example.com',
   'connect.hint': 'You confirm the connection in the console with your passkey or SSO.',
-  'connect.button': 'Connect',
   'connect.done': 'Connected',
   'connect.failed': 'Connecting failed',
   'connect.https': 'The address must use https.',

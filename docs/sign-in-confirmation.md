@@ -27,6 +27,36 @@ A person can have both. Every registered device gets the push, and the first ans
    challenge, so guessing does not work. "Deny" and "It wasn't me" (`report: true`, recorded as a
    security event) refuse it.
 
+## Connecting an app
+
+Nobody types an address into the apps. Each console publishes its configuration:
+
+```http
+GET https://<console>/.well-known/opngw-configuration   (public)
+→ { "version": 1, "console": "https://<console>", "platform": "…" | null, "api": "https://<console>/api/v1",
+    "registry": "…" | null, "push": { "provider": "apns" | "relay" | "none", "relay_url": "…" | null } }
+```
+
+Under Account, the console shows a QR code with a one-time link (valid for 5 minutes). The
+Camera app opens the app through a Universal Link, or the app's own scanner reads the code. The app
+loads the configuration from the link's origin and trades the code for an app session:
+
+```http
+POST <api>/app/connect { "code": "…", "device_name": "…" } → { "token": "opngw_app_…" }   (like /app/token)
+```
+
+| App | Link | AASA |
+| --- | --- | --- |
+| opngw | `https://<console>/app/connect?code=…` | `/app/connect*` → `<team>.com.opngw.app` |
+| Authenticator | `https://<console>/authenticator/connect?code=…` | `/authenticator/connect*` → `<team>.com.opngw.authenticator` |
+
+If both apps claimed the same path, iOS would open only one of them. That is why there are two
+paths, and two QR codes in the console. The configuration must name exactly the origin it was
+loaded from as `console`, and every address in it must be https. A development build also accepts
+http on the local network (`scripts/mock-console.mjs`). The app asks before it connects, because
+a link can come from anywhere. Signing in through the browser (`/app/authorize`) stays under
+Advanced.
+
 ## Push
 
 Pushes go through native APNs (the shared module `modules/opngw-push` of opngw-app, no Expo push

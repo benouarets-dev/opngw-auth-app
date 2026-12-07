@@ -5,6 +5,7 @@ import { useRef } from 'react';
 import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '@/lib/i18n';
+import { parseConnectLink } from '@/lib/link';
 import { parseUri } from '@/lib/otp';
 import { addAccounts } from '@/lib/vault';
 import { Empty } from '@/ui/native';
@@ -12,8 +13,9 @@ import { parseError } from '@/ui/parse-error';
 import { toast } from '@/ui/toast';
 
 /**
- * Scans the QR code a service shows when two-step sign-in is turned on (otpauth://totp/…), or a
- * Google Authenticator export (otpauth-migration://…, several accounts at once).
+ * Scans the QR code a service shows when two-step sign-in is turned on (otpauth://totp/…), a
+ * Google Authenticator export (otpauth-migration://…, several accounts at once), or the connect
+ * code of an opngw console (https://<console>/authenticator/connect?code=…).
  */
 export default function Scan() {
   const [permission, request] = useCameraPermissions();
@@ -23,6 +25,12 @@ export default function Scan() {
   async function scanned(data: string) {
     if (busy.current) return;
     busy.current = true;
+    const link = parseConnectLink(data, __DEV__);
+    if (link) {
+      void Haptics.selectionAsync();
+      router.replace({ pathname: '/link', params: link });
+      return;
+    }
     const parsed = parseUri(data);
     if (!parsed.ok) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);

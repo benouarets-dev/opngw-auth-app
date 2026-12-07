@@ -45,7 +45,7 @@
     "android": "expo run:android",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test scripts/otp.test.ts",
+    "test": "node --test scripts/*.test.ts",
     "check": "scripts/check.sh"
   },
   "private": true,

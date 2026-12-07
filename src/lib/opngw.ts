@@ -10,6 +10,7 @@ import { Platform } from 'react-native';
 
 import OpngwPush from '../../modules/opngw-push';
 import { t } from './i18n';
+import { parseConfiguration, type OpngwConfiguration } from './link';
 
 // opngw accounts whose sign-ins this app confirms, like the opngw app (ADR-0078): the console's
 // /app/authorize page runs in the system's authentication browser, the person approves, and the app
@@ -36,6 +37,8 @@ export interface Connection {
   email: string;
   /** Whether this device is registered for its sign-in pushes. */
   push: boolean;
+  /** The management API from the console's configuration; `<origin>/api/v1` when absent. */
+  api?: string;
 }
 
 const KEY = 'auth.opngw';
@@ -132,7 +135,7 @@ async function toError(response: Response): Promise<ApiError> {
 
 /** A request to a connected console's API with its app session. */
 export async function api<T>(
-  connection: Pick<Connection, 'origin' | 'token'>,
+  connection: Pick<Connection, 'origin' | 'token' | 'api'>,
   path: string,
   init: { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: unknown } = {}
 ): Promise<T> {
@@ -141,7 +144,7 @@ export async function api<T>(
     authorization: `Bearer ${connection.token}`,
   };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
-  const response = await fetch(`${connection.origin}/api/v1${path}`, {
+  const response = await fetch(`${connection.api ?? `${connection.origin}/api/v1`}${path}`, {
     method: init.method ?? 'GET',
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -218,6 +221,45 @@ export async function connect(origin: string): Promise<ConnectResult> {
   return { ok: true, push: await setPush(connection, true) };
 }
 
+/**
+ * The console's public configuration (`/.well-known/opngw-configuration`): its API and how it
+ * delivers pushes. Null when the console does not publish one (yet) or it does not check out.
+ */
+export async function discover(origin: string): Promise<OpngwConfiguration | null> {
+  const response = await fetch(`${origin}/.well-known/opngw-configuration`, {
+    headers: { accept: 'application/json' },
+  });
+  if (!response.ok) return null;
+  return parseConfiguration(await response.json().catch(() => null), origin, __DEV__);
+}
+
+/**
+ * Connects the console of a scanned or opened connect link: loads its configuration from the
+ * link's origin and trades the one-time code for an app session (`POST /app/connect`), like the
+ * browser sign-in but without typing an address. Registers for sign-in pushes afterwards.
+ */
+export async function connectWithCode(origin: string, code: string): Promise<ConnectResult> {
+  const config = await discover(origin).catch(() => null);
+  if (!config) return { ok: false, reason: 'failed', message: t('connect.noConfiguration') };
+  const response = await fetch(`${config.api}/app/connect`, {
+    method: 'POST',
+    headers: { accept: 'application/json', 'content-type': 'application/json' },
+    body: JSON.stringify({
+      code,
+      device_name: `${t('app.name')} · ${Device.deviceName ?? Device.modelName ?? 'iPhone'}`,
+    }),
+  });
+  if (!response.ok) {
+    return { ok: false, reason: 'failed', message: (await toError(response)).message };
+  }
+  const { token } = (await response.json()) as { token: string };
+  const session = { origin, token, api: config.api };
+  const me = await api<{ user: { email: string } }>(session, '/me').catch(() => null);
+  const connection: Connection = { ...session, email: me?.user.email ?? '', push: false };
+  await put(connection);
+  return { ok: true, push: await setPush(connection, true) };
+}
+
 export type PushResult = 'ok' | 'denied' | 'unavailable';
 
 async function expoToken(): Promise<string | null> {
@@ -259,7 +301,9 @@ async function pushConfig(connection: Connection): Promise<PushConfig | null> {
  */
 async function registerApns(connection: Connection): Promise<boolean> {
   if (!OpngwPush || !Device.isDevice) return false;
-  const config = await pushConfig(connection);
+  // The public configuration first; `/app/push/config` for consoles without it.
+  const config =
+    (await discover(connection.origin).catch(() => null))?.push ?? (await pushConfig(connection));
   if (!config || config.provider === 'none') return false;
   const apns = await OpngwPush.registerAsync();
   let token = apns.token;

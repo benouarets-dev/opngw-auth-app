@@ -19,10 +19,8 @@ export default function Codes() {
     ? accounts.filter((a) => `${a.issuer} ${a.label}`.toLowerCase().includes(needle))
     : accounts;
 
-  const origins = connections
-    .filter((c) => c.push)
-    .map((c) => c.origin)
-    .join(',');
+  // Every connected console, also without push: a lost or undelivered push still shows up here.
+  const origins = connections.map((c) => c.origin).join(',');
   useFocusEffect(useCallback(() => checkPendingOnce(origins ? origins.split(',') : []), [origins]));
 
   return (
